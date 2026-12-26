@@ -1,0 +1,231 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+
+pick() {
+  local prompt="$1"
+  shift
+  printf '%s\n' "$@" | fuzzel --dmenu --prompt="$prompt"
+}
+
+menu_theme() {
+  local current choice
+  current=$("$MANGOCHY_PATH/bin/mangochy-theme-current")
+  mapfile -t themes < <("$MANGOCHY_PATH/bin/mangochy-theme-list")
+  local -a entries=()
+  local t
+  for t in "${themes[@]}"; do
+    if [[ $t == "$current" ]]; then
+      entries+=("● $t")
+    else
+      entries+=("  $t")
+    fi
+  done
+  choice=$(pick "Theme ❯ " "${entries[@]}") || return 0
+  choice="${choice#● }"
+  choice="${choice#  }"
+  [[ -n $choice ]] && "$MANGOCHY_PATH/bin/mangochy-theme-set" "$choice"
+}
+
+menu_background() {
+  local choice
+  choice=$(pick "Wallpaper ❯ " \
+    "󰸉 Next wallpaper" \
+    "󰋩 Pick image from ~/Pictures/Wallpapers" \
+    "󰑐 Regenerate theme wallpaper") || return 0
+  case "$choice" in
+    *"Next wallpaper") "$MANGOCHY_PATH/bin/mangochy-bg-next" ;;
+    *"Pick image"*)
+      local -a imgs=()
+      if [[ -d $HOME/Pictures/Wallpapers ]]; then
+        mapfile -t imgs < <(find "$HOME/Pictures/Wallpapers" -maxdepth 2 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) | sort)
+      fi
+      if (( ${#imgs[@]} == 0 )); then
+        notify-send -a Mangochy "Wallpapers" "No images found in ~/Pictures/Wallpapers"
+        return 0
+      fi
+      local img
+      img=$(pick "Image ❯ " "${imgs[@]}") || return 0
+      [[ -n $img ]] && "$MANGOCHY_PATH/bin/mangochy-bg-apply" "$img"
+      ;;
+    *"Regenerate"*)
+      local theme bg
+      theme=$("$MANGOCHY_PATH/bin/mangochy-theme-current")
+      bg=$("$MANGOCHY_PATH/bin/mangochy-bg-generate" --force "$theme")
+      "$MANGOCHY_PATH/bin/mangochy-bg-apply" "$bg"
+      ;;
+  esac
+}
+
+menu_capture() {
+  local choice
+  choice=$(pick "Capture ❯ " \
+    "󰆞 Screenshot region (annotate)" \
+    "󰖯 Screenshot focused window" \
+    "󰍹 Screenshot active monitor" \
+    "󰻂 Toggle screen recording" \
+    "󰈊 Color picker" \
+    "󰈙 Extract text (OCR)") || return 0
+  case "$choice" in
+    *"region"*) "$MANGOCHY_PATH/bin/mangochy-screenshot" region ;;
+    *"window"*) "$MANGOCHY_PATH/bin/mangochy-screenshot" window ;;
+    *"monitor"*) "$MANGOCHY_PATH/bin/mangochy-screenshot" output ;;
+    *"recording"*) "$MANGOCHY_PATH/bin/mangochy-screenrecord" toggle ;;
+    *"Color picker"*) "$MANGOCHY_PATH/bin/mangochy-colorpicker" ;;
+    *"OCR"*) "$MANGOCHY_PATH/bin/mangochy-ocr" ;;
+  esac
+}
+
+menu_toggle() {
+  local choice
+  choice=$(pick "Toggle ❯ " \
+    "󰍜 Top bar (Waybar)" \
+    "󰂵 Effects (blur, shadow, radius)" \
+    "󰖔 Nightlight (wlsunset)" \
+    "󰒲 Idle lock (swayidle)" \
+    "󰂛 Do Not Disturb (mako)" \
+    "󰕾 Window gaps") || return 0
+  case "$choice" in
+    *"Top bar"*) "$MANGOCHY_PATH/bin/mangochy-toggle-bar" ;;
+    *"Effects"*) "$MANGOCHY_PATH/bin/mangochy-toggle-effects" ;;
+    *"Nightlight"*) "$MANGOCHY_PATH/bin/mangochy-toggle-nightlight" ;;
+    *"Idle lock"*) "$MANGOCHY_PATH/bin/mangochy-toggle-idle" toggle ;;
+    *"Do Not Disturb"*) "$MANGOCHY_PATH/bin/mangochy-toggle-dnd" ;;
+    *"gaps"*) mmsg dispatch togglegaps >/dev/null 2>&1 || true ;;
+  esac
+}
+
+menu_layout() {
+  local choice layout
+  choice=$(pick "Layout ❯ " \
+    "dwindle" \
+    "scroller" \
+    "tile" \
+    "monocle" \
+    "grid" \
+    "deck" \
+    "center_tile" \
+    "fair" \
+    "vertical_tile" \
+    "vertical_scroller") || return 0
+  layout="$choice"
+  [[ -n $layout ]] && mmsg dispatch "setlayout,$layout" >/dev/null 2>&1 || true
+}
+
+menu_setup() {
+  local choice
+  choice=$(pick "Setup ❯ " \
+    "󰍹 Displays (nwg-displays)" \
+    "󰖩 Wi-Fi (impala)" \
+    "󰂯 Bluetooth (bluetui)" \
+    "󰕾 Audio (wiremix)" \
+    "󰓅 Power profile" \
+    "󰑐 Reload MangoWM config" \
+    "󰏗 Refresh Mangochy configs" \
+    "󰚩 Run doctor check") || return 0
+  case "$choice" in
+    *"Displays"*) nwg-displays >/dev/null 2>&1 & disown || true ;;
+    *"Wi-Fi"*) "$MANGOCHY_PATH/bin/mangochy-launch-tui" impala ;;
+    *"Bluetooth"*) "$MANGOCHY_PATH/bin/mangochy-launch-tui" bluetui ;;
+    *"Audio"*) "$MANGOCHY_PATH/bin/mangochy-launch-tui" wiremix ;;
+    *"Power profile"*)
+      local p
+      p=$(pick "Power Profile ❯ " "performance" "balanced" "power-saver") || return 0
+      command -v powerprofilesctl >/dev/null 2>&1 && powerprofilesctl set "$p"
+      notify-send -a Mangochy "Power profile" "$p" 2>/dev/null || true
+      ;;
+    *"Reload MangoWM"*) mmsg dispatch reload_config >/dev/null 2>&1 || true ;;
+    *"Refresh Mangochy"*) "$MANGOCHY_PATH/bin/mangochy-refresh" --backup ;;
+    *"doctor"*) "$MANGOCHY_PATH/bin/mangochy-launch-tui" sh -c "mangochy-doctor; echo; read -r -p 'Press Enter to close...' _" ;;
+  esac
+}
+
+menu_install() {
+  local choice
+  choice=$(pick "Install / Manage ❯ " \
+    "󰖟 Install web app" \
+    "󰭌 Remove web app" \
+    "󰏗 Update system packages (pacman)") || return 0
+  case "$choice" in
+    *"Install web app"*) "$MANGOCHY_PATH/bin/mangochy-webapp-install" ;;
+    *"Remove web app"*) "$MANGOCHY_PATH/bin/mangochy-webapp-remove" ;;
+    *"Update system"*)
+      foot --app-id mangochy.float -e sh -c 'sudo pacman -Syu; echo; read -r -p "Done. Press Enter..." _' >/dev/null 2>&1 &
+      disown || true
+      ;;
+  esac
+}
+
+menu_learn() {
+  local choice
+  choice=$(pick "Learn ❯ " \
+    "󰌌 Keybindings cheatsheet" \
+    "󰙅 Activity monitor (btop)" \
+    "󰋽 Mangochy version") || return 0
+  case "$choice" in
+    *"Keybindings"*) "$MANGOCHY_PATH/bin/mangochy-keybindings" ;;
+    *"Activity monitor"*) "$MANGOCHY_PATH/bin/mangochy-launch-tui" btop ;;
+    *"version"*) notify-send -a Mangochy "Version" "$(cat "$MANGOCHY_PATH/version")" 2>/dev/null || true ;;
+  esac
+}
+
+menu_system() {
+  local choice
+  choice=$(pick "System ❯ " \
+    " Lock" \
+    "󱄄 Screensaver" \
+    "󰒲 Suspend" \
+    "󰍃 Logout" \
+    "󰜉 Reboot" \
+    "󰐥 Shutdown") || return 0
+  case "$choice" in
+    *"Lock"*) "$MANGOCHY_PATH/bin/mangochy-lock" ;;
+    *"Screensaver"*) "$MANGOCHY_PATH/bin/mangochy-screensaver" ;;
+    *"Suspend"*) "$MANGOCHY_PATH/bin/mangochy-lock" & sleep 0.3; systemctl suspend ;;
+    *"Logout"*) mmsg dispatch quit >/dev/null 2>&1 || true ;;
+    *"Reboot"*) systemctl reboot ;;
+    *"Shutdown"*) systemctl poweroff ;;
+  esac
+}
+
+menu_root() {
+  local choice
+  choice=$(pick "Mangochy ❯ " \
+    "󰀻 Apps" \
+    "󰏘 Themes" \
+    "󰸉 Wallpaper" \
+    "󰆞 Capture" \
+    "󰔡 Toggle" \
+    "󰕰 Layout" \
+    " Setup" \
+    "󰉉 Install / Web Apps" \
+    "󰧑 Learn / Keybindings" \
+    " System") || return 0
+  case "$choice" in
+    *"Apps"*) fuzzel ;;
+    *"Themes"*) menu_theme ;;
+    *"Wallpaper"*) menu_background ;;
+    *"Capture"*) menu_capture ;;
+    *"Toggle"*) menu_toggle ;;
+    *"Layout"*) menu_layout ;;
+    *"Setup"*) menu_setup ;;
+    *"Install"*) menu_install ;;
+    *"Learn"*) menu_learn ;;
+    *"System"*) menu_system ;;
+  esac
+}
+
+case "${1:-root}" in
+  root) menu_root ;;
+  theme|themes) menu_theme ;;
+  background|bg|wallpaper) menu_background ;;
+  capture) menu_capture ;;
+  toggle|toggles) menu_toggle ;;
+  layout|layouts) menu_layout ;;
+  setup|settings) menu_setup ;;
+  install) menu_install ;;
+  learn|help) menu_learn ;;
+  system|power) menu_system ;;
+  *) echo "Unknown menu section: $1" >&2; exit 1 ;;
+esac

@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+
+{
+  for dir in "$MANGOCHY_PATH/themes" "$HOME/.config/mangochy/themes"; do
+    [[ -d $dir ]] || continue
+    for theme_dir in "$dir"/*/; do
+      [[ -f ${theme_dir}colors.toml ]] || continue
+      basename "$theme_dir"
+    done
+  done
+} | sort -u

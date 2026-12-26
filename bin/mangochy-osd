@@ -1,0 +1,55 @@
+#!/bin/bash
+set -euo pipefail
+
+action="${1:-}"
+use_osd=false
+if command -v swayosd-client >/dev/null 2>&1 && pgrep -x swayosd-server >/dev/null 2>&1; then
+  use_osd=true
+fi
+
+case "$action" in
+  volume-up)
+    if [[ $use_osd == true ]]; then swayosd-client --output-volume +5
+    else wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ && notify-send -a Mangochy -t 1000 "Volume" "$(wpctl get-volume @DEFAULT_AUDIO_SINK@)"; fi
+    ;;
+  volume-down)
+    if [[ $use_osd == true ]]; then swayosd-client --output-volume -5
+    else wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && notify-send -a Mangochy -t 1000 "Volume" "$(wpctl get-volume @DEFAULT_AUDIO_SINK@)"; fi
+    ;;
+  volume-up-precise)
+    if [[ $use_osd == true ]]; then swayosd-client --output-volume +1
+    else wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 1%+; fi
+    ;;
+  volume-down-precise)
+    if [[ $use_osd == true ]]; then swayosd-client --output-volume -1
+    else wpctl set-volume @DEFAULT_AUDIO_SINK@ 1%-; fi
+    ;;
+  volume-mute)
+    if [[ $use_osd == true ]]; then swayosd-client --output-volume mute-toggle
+    else wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; fi
+    ;;
+  mic-mute)
+    if [[ $use_osd == true ]]; then swayosd-client --input-volume mute-toggle
+    else wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; fi
+    ;;
+  brightness-up)
+    if [[ $use_osd == true ]]; then swayosd-client --brightness +5
+    else brightnessctl set +5%; fi
+    ;;
+  brightness-down)
+    if [[ $use_osd == true ]]; then swayosd-client --brightness -5
+    else brightnessctl set 5%-; fi
+    ;;
+  brightness-up-precise)
+    if [[ $use_osd == true ]]; then swayosd-client --brightness +1
+    else brightnessctl set +1%; fi
+    ;;
+  brightness-down-precise)
+    if [[ $use_osd == true ]]; then swayosd-client --brightness -1
+    else brightnessctl set 1%-; fi
+    ;;
+  *)
+    echo "Usage: mangochy-osd <volume-up|volume-down|volume-up-precise|volume-down-precise|volume-mute|mic-mute|brightness-up|brightness-down|brightness-up-precise|brightness-down-precise>" >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,16 @@
+@define-color background {{ background }};
+@define-color dark_background {{ dark_background }};
+@define-color darker_background {{ darker_background }};
+@define-color lighter_background {{ lighter_background }};
+@define-color foreground {{ foreground }};
+@define-color bright_foreground {{ bright_foreground }};
+@define-color muted {{ muted }};
+@define-color accent {{ accent }};
+@define-color selection {{ selection }};
+@define-color red {{ red }};
+@define-color green {{ green }};
+@define-color yellow {{ yellow }};
+@define-color orange {{ orange }};
+@define-color blue {{ blue }};
+@define-color magenta {{ magenta }};
+@define-color cyan {{ cyan }};

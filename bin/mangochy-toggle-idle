@@ -1,0 +1,56 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+STATE_DIR="$HOME/.local/state/mangochy/toggles"
+OFF_FILE="$STATE_DIR/idle-off"
+mkdir -p "$STATE_DIR"
+
+start_swayidle() {
+  command -v swayidle >/dev/null 2>&1 || return 0
+  pgrep -x swayidle >/dev/null 2>&1 && return 0
+  nohup swayidle -w \
+    timeout 300 "$MANGOCHY_PATH/bin/mangochy-lock" \
+    timeout 600 'wlopm --off \*' \
+    resume 'wlopm --on \*' \
+    before-sleep "$MANGOCHY_PATH/bin/mangochy-lock" \
+    >/dev/null 2>&1 &
+  disown || true
+}
+
+stop_swayidle() {
+  pkill -x swayidle 2>/dev/null || true
+}
+
+case "${1:-toggle}" in
+  init)
+    if [[ ! -f $OFF_FILE ]]; then
+      start_swayidle
+    fi
+    ;;
+  on)
+    rm -f "$OFF_FILE"
+    start_swayidle
+    notify-send -a Mangochy "Idle lock" "Enabled" 2>/dev/null || true
+    ;;
+  off)
+    : >"$OFF_FILE"
+    stop_swayidle
+    notify-send -a Mangochy "Idle lock" "Disabled" 2>/dev/null || true
+    ;;
+  toggle)
+    if [[ -f $OFF_FILE ]]; then
+      rm -f "$OFF_FILE"
+      start_swayidle
+      notify-send -a Mangochy "Idle lock" "Enabled" 2>/dev/null || true
+    else
+      : >"$OFF_FILE"
+      stop_swayidle
+      notify-send -a Mangochy "Idle lock" "Disabled" 2>/dev/null || true
+    fi
+    ;;
+  *)
+    echo "Usage: mangochy-toggle-idle [init|on|off|toggle]" >&2
+    exit 1
+    ;;
+esac

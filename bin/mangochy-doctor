@@ -1,0 +1,103 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+failures=0
+
+ok() { printf '  [OK]   %s\n' "$1"; }
+warn() { printf '  [WARN] %s\n' "$1"; }
+fail() { printf '  [FAIL] %s\n' "$1"; failures=$((failures + 1)); }
+
+echo "Mangochy Doctor"
+echo "==============="
+
+# MangoWM config
+if command -v mango >/dev/null 2>&1; then
+  if [[ -f $HOME/.config/mango/config.conf ]]; then
+    out=$(mango -c "$HOME/.config/mango/config.conf" -p 2>&1 || true)
+    if [[ -z $out ]]; then
+      ok "MangoWM config valid (~/.config/mango/config.conf)"
+    else
+      fail "MangoWM config errors:"
+      printf '%s\n' "$out"
+    fi
+  else
+    fail "Missing ~/.config/mango/config.conf (run: mangochy refresh)"
+  fi
+else
+  warn "mango binary not found"
+fi
+
+# Foot config
+if command -v foot >/dev/null 2>&1 && [[ -f $HOME/.config/foot/foot.ini ]]; then
+  if foot --check-config --config "$HOME/.config/foot/foot.ini" >/dev/null 2>&1; then
+    ok "Foot config valid"
+  else
+    fail "Foot config invalid"
+  fi
+fi
+
+# Fuzzel config
+if command -v fuzzel >/dev/null 2>&1 && [[ -f $HOME/.config/fuzzel/fuzzel.ini ]]; then
+  if fuzzel --check-config --config="$HOME/.config/fuzzel/fuzzel.ini" >/dev/null 2>&1; then
+    ok "Fuzzel config valid"
+  else
+    fail "Fuzzel config invalid"
+  fi
+fi
+
+# Waybar JSON
+if command -v jq >/dev/null 2>&1 && [[ -f $HOME/.config/waybar/config.jsonc ]]; then
+  if jq empty "$HOME/.config/waybar/config.jsonc" >/dev/null 2>&1; then
+    ok "Waybar config valid JSON"
+  else
+    fail "Waybar config JSON parse error"
+  fi
+fi
+
+# Fish syntax
+if command -v fish >/dev/null 2>&1; then
+  if [[ -f $HOME/.config/fish/config.fish && -f $HOME/.config/fish/conf.d/mangochy.fish ]]; then
+    if fish -n "$HOME/.config/fish/config.fish" "$HOME/.config/fish/conf.d/mangochy.fish" >/dev/null 2>&1; then
+      ok "Fish config syntax valid"
+    else
+      fail "Fish config syntax error"
+    fi
+  fi
+fi
+
+# Theme state
+if [[ -f $HOME/.local/state/mangochy/current/theme.name ]]; then
+  theme=$(cat "$HOME/.local/state/mangochy/current/theme.name")
+  if [[ -f $HOME/.local/state/mangochy/current/theme/mango.conf ]]; then
+    ok "Active theme rendered: $theme"
+  else
+    fail "Active theme ($theme) missing rendered mango.conf"
+  fi
+else
+  fail "No active theme set (run: mangochy theme set tokyo-night)"
+fi
+
+# Key packages check
+missing=()
+if [[ -f $MANGOCHY_PATH/install/packages.txt ]]; then
+  while IFS= read -r pkg; do
+    if command -v pacman >/dev/null 2>&1; then
+      pacman -Q "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+    fi
+  done < <(grep -Ev '^(#|[[:space:]]*$)' "$MANGOCHY_PATH/install/packages.txt")
+fi
+if (( ${#missing[@]} == 0 )); then
+  ok "All packages in install/packages.txt are installed"
+else
+  warn "${#missing[@]} package(s) not installed: ${missing[*]}"
+fi
+
+echo
+if (( failures == 0 )); then
+  echo "Result: healthy (0 failures)."
+  exit 0
+else
+  echo "Result: $failures failure(s) found."
+  exit 1
+fi

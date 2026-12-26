@@ -1,0 +1,159 @@
+@import "theme.css";
+
+* {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+  box-shadow: none;
+}
+
+window#waybar {
+  background-color: @background;
+  color: @foreground;
+  border-bottom: 1px solid @lighter_background;
+}
+
+#custom-menu {
+  color: @accent;
+  font-size: 15px;
+  padding: 0 12px;
+}
+
+#custom-menu:hover {
+  background-color: @lighter_background;
+}
+
+#workspaces {
+  margin: 0 4px;
+}
+
+#workspaces button {
+  padding: 0 8px;
+  color: @foreground;
+  background-color: transparent;
+}
+
+#workspaces button.empty {
+  color: @muted;
+}
+
+#workspaces button.active {
+  color: @background;
+  background-color: @accent;
+}
+
+#workspaces button.urgent {
+  color: @background;
+  background-color: @red;
+}
+
+#workspaces button.overview {
+  color: @background;
+  background-color: @yellow;
+  padding: 0 10px;
+}
+
+#workspaces button:hover {
+  background-color: @lighter_background;
+  color: @bright_foreground;
+}
+
+#workspaces button.active:hover {
+  background-color: @accent;
+  color: @background;
+}
+
+#layout {
+  color: @cyan;
+  padding: 0 8px;
+}
+
+#keymode {
+  color: @yellow;
+  padding: 0 6px;
+}
+
+#window {
+  color: @foreground;
+  padding: 0 10px;
+  font-weight: 500;
+}
+
+window#waybar.empty #window {
+  padding: 0;
+}
+
+#clock {
+  color: @bright_foreground;
+  padding: 0 12px;
+}
+
+#custom-screenrecording,
+#custom-dnd {
+  padding: 0 8px;
+}
+
+#custom-screenrecording.recording {
+  color: @red;
+}
+
+#custom-dnd.active {
+  color: @yellow;
+}
+
+#tray,
+#bluetooth,
+#network,
+#pulseaudio,
+#backlight,
+#cpu,
+#memory,
+#power-profiles-daemon,
+#battery {
+  padding: 0 9px;
+  color: @foreground;
+}
+
+#tray {
+  padding: 0 6px;
+}
+
+#network.disconnected,
+#bluetooth.disabled,
+#pulseaudio.muted {
+  color: @muted;
+}
+
+#power-profiles-daemon.performance {
+  color: @orange;
+}
+
+#power-profiles-daemon.power-saver {
+  color: @green;
+}
+
+#battery.warning:not(.charging) {
+  color: @yellow;
+}
+
+#battery.critical:not(.charging) {
+  color: @red;
+}
+
+#battery.charging {
+  color: @green;
+}
+
+tooltip {
+  background-color: @darker_background;
+  color: @foreground;
+  border: 1px solid @accent;
+  border-radius: 0;
+}
+
+tooltip label {
+  padding: 4px 6px;
+}

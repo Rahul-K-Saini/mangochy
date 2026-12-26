@@ -1,0 +1,121 @@
+#!/bin/bash
+set -euo pipefail
+
+APP_DIR="$HOME/.local/share/applications"
+ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
+mkdir -p "$APP_DIR" "$ICON_DIR"
+
+safe_name() {
+  printf '%s\n' "$1" \
+    | tr '[:upper:]' '[:lower:]' \
+    | sed 's/[^[:alnum:]]\+/-/g; s/^-//; s/-$//'
+}
+
+desktop_escape() {
+  local v="$1"
+  v=${v//\\/\\\\}
+  v=${v//$'\t'/\\t}
+  v=${v//$'\r'/\\r}
+  v=${v//$'\n'/\\n}
+  [[ $v == " "* ]] && v="\\s${v# }"
+  printf '%s' "$v"
+}
+
+desktop_exec_arg() {
+  local escaped
+  escaped=$(printf '%s' "$1" \
+    | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/`/\\`/g' -e 's/\$/\\$/g' -e 's/%/%%/g')
+  printf '"%s"' "$escaped"
+}
+
+prompt_input() {
+  local label="$1"
+  local placeholder="${2:-}"
+  if [[ -t 0 && -t 1 ]] && command -v gum >/dev/null 2>&1; then
+    gum input --prompt "$label: " --placeholder "$placeholder"
+  elif command -v fuzzel >/dev/null 2>&1; then
+    printf '' | fuzzel --dmenu --prompt-only="$label ❯ " --placeholder="$placeholder"
+  else
+    local ans
+    read -r -p "$label: " ans
+    printf '%s' "$ans"
+  fi
+}
+
+name="${1:-}"
+url="${2:-}"
+icon_ref="${3:-}"
+
+if [[ -z $name ]]; then
+  name=$(prompt_input "App name" "e.g. YouTube") || exit 0
+fi
+if [[ -z $url ]]; then
+  url=$(prompt_input "URL" "e.g. https://youtube.com") || exit 0
+fi
+
+if [[ -z $name || -z $url ]]; then
+  echo "Error: app name and URL are required." >&2
+  exit 1
+fi
+if [[ $name == */* || $name == .* ]]; then
+  echo "Error: app name cannot contain '/' or start with '.'" >&2
+  exit 1
+fi
+
+if [[ ! $url =~ ^[a-zA-Z][a-zA-Z0-9+.-]*: ]]; then
+  url="https://$url"
+fi
+if [[ $url =~ [[:space:]] || ! ${url,,} =~ ^https?:// ]]; then
+  echo "Error: URL must be a valid http(s) URL without whitespace." >&2
+  exit 1
+fi
+
+slug=$(safe_name "$name")
+icon_value="web-browser"
+dest_icon="$ICON_DIR/mangochy-${slug}.png"
+
+if [[ -n $icon_ref && -f $icon_ref ]]; then
+  ext="${icon_ref##*.}"
+  [[ $ext == "$icon_ref" ]] && ext="png"
+  cp -f "$icon_ref" "$ICON_DIR/mangochy-${slug}.${ext}"
+  icon_value="mangochy-${slug}"
+elif command -v curl >/dev/null 2>&1; then
+  origin=$(sed -E 's|^(https?://[^/]+).*|\1|' <<<"$url")
+  if curl -fsSL --max-time 6 -o "$dest_icon" "$origin/apple-touch-icon.png" 2>/dev/null \
+    || curl -fsSL --max-time 6 -o "$dest_icon" "https://www.google.com/s2/favicons?domain=${url}&sz=256" 2>/dev/null; then
+    if [[ -s $dest_icon ]]; then
+      icon_value="mangochy-${slug}"
+    else
+      rm -f "$dest_icon"
+    fi
+  else
+    rm -f "$dest_icon"
+  fi
+fi
+
+browser="${BROWSER:-chromium}"
+desktop_file="$APP_DIR/${name}.desktop"
+if [[ -L $desktop_file ]]; then
+  echo "Error: refusing to overwrite symlink: $desktop_file" >&2
+  exit 1
+fi
+
+exec_url=$(desktop_exec_arg "$url")
+cat >"$desktop_file" <<EOF
+[Desktop Entry]
+Version=1.0
+Name=$(desktop_escape "$name")
+Comment=Mangochy Web App
+Exec=$browser --app=$exec_url
+Terminal=false
+Type=Application
+Icon=$icon_value
+Categories=Network;WebBrowser;
+X-Mangochy-WebApp=true
+EOF
+
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" >/dev/null 2>&1 || true
+
+notify-send -a Mangochy "Web app installed" "$name" 2>/dev/null || true
+echo "Installed web app: $desktop_file"

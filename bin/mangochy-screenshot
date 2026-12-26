@@ -1,0 +1,75 @@
+#!/bin/bash
+set -euo pipefail
+
+MODE="region"
+SAVE_ONLY=false
+
+while (( $# > 0 )); do
+  case "$1" in
+    region|window|output)
+      MODE="$1"
+      shift
+      ;;
+    --save)
+      SAVE_ONLY=true
+      shift
+      ;;
+    *)
+      echo "Usage: mangochy-screenshot [region|window|output] [--save]" >&2
+      exit 1
+      ;;
+  esac
+done
+
+DIR="$HOME/Pictures/Screenshots"
+mkdir -p "$DIR"
+OUT_FILE="$DIR/screenshot-$(date +%Y-%m-%d_%H-%M-%S).png"
+
+capture_stream() {
+  case "$MODE" in
+    region)
+      local geom
+      geom=$(slurp) || return 1
+      grim -g "$geom" -
+      ;;
+    window)
+      local info geom
+      info=$(mmsg get focusing-client 2>/dev/null || true)
+      geom=$(jq -r 'if .width > 0 then "\(.x),\(.y) \(.width)x\(.height)" else empty end' <<<"$info" 2>/dev/null || true)
+      if [[ -z $geom ]]; then
+        notify-send -a Mangochy "Screenshot" "No focused window detected" 2>/dev/null || true
+        return 1
+      fi
+      grim -g "$geom" -
+      ;;
+    output)
+      local mon
+      mon=$(mmsg get all-monitors 2>/dev/null | jq -r '.[] | select(.active == true) | .name' 2>/dev/null | head -n 1 || true)
+      if [[ -n $mon ]]; then
+        grim -o "$mon" -
+      else
+        grim -
+      fi
+      ;;
+  esac
+}
+
+if [[ $SAVE_ONLY == true ]]; then
+  if capture_stream >"$OUT_FILE"; then
+    wl-copy --type image/png <"$OUT_FILE"
+    notify-send -a Mangochy "Screenshot saved" "$OUT_FILE" 2>/dev/null || true
+  else
+    rm -f "$OUT_FILE"
+  fi
+else
+  if command -v satty >/dev/null 2>&1; then
+    capture_stream | satty --filename - --output-filename "$OUT_FILE" || true
+  else
+    if capture_stream >"$OUT_FILE"; then
+      wl-copy --type image/png <"$OUT_FILE"
+      notify-send -a Mangochy "Screenshot saved" "$OUT_FILE" 2>/dev/null || true
+    else
+      rm -f "$OUT_FILE"
+    fi
+  fi
+fi

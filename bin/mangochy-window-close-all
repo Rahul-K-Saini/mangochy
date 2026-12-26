@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+
+command -v mmsg >/dev/null 2>&1 || exit 0
+command -v jq >/dev/null 2>&1 || exit 0
+
+mon=$(mmsg get all-monitors 2>/dev/null | jq -r '.[] | select(.active == true) | .name' 2>/dev/null | head -n 1 || true)
+[[ -n $mon ]] || exit 0
+
+mapfile -t ids < <(
+  mmsg get all-clients 2>/dev/null \
+    | jq -r --arg mon "$mon" '.[] | select(.monitor == $mon and .is_visible == true) | .id' 2>/dev/null || true
+)
+
+for id in "${ids[@]}"; do
+  [[ -n $id ]] && mmsg dispatch killclient "client,$id" >/dev/null 2>&1 || true
+done

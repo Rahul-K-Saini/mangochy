@@ -1,0 +1,8 @@
+$bg_color = rgba({{ background_strip }}ee)
+$fg_color = rgba({{ foreground_strip }}ff)
+$bright_fg = rgba({{ bright_foreground_strip }}ff)
+$muted_color = rgba({{ muted_strip }}ff)
+$accent_color = rgba({{ accent_strip }}ff)
+$red_color = rgba({{ red_strip }}ff)
+$yellow_color = rgba({{ yellow_strip }}ff)
+$surface_color = rgba({{ lighter_background_strip }}cc)

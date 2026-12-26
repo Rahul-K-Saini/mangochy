@@ -1,0 +1,76 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+BACKUP=false
+FORCE=false
+
+while (( $# > 0 )); do
+  case "$1" in
+    --backup) BACKUP=true; shift ;;
+    --force) FORCE=true; shift ;;
+    -h|--help)
+      echo "Usage: mangochy-refresh [--backup] [--force]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+BACKUP_DIR=""
+backup_file() {
+  local target="$1"
+  [[ $BACKUP == true && -e $target && ! -L $target ]] || return 0
+  if [[ -z $BACKUP_DIR ]]; then
+    BACKUP_DIR="$HOME/.local/state/mangochy/backups/$(date +%Y%m%d-%H%M%S)"
+  fi
+  local rel="${target#"$HOME/.config/"}"
+  mkdir -p "$BACKUP_DIR/$(dirname "$rel")"
+  cp -a "$target" "$BACKUP_DIR/$rel"
+}
+
+copy_file() {
+  local src="$1"
+  local dst="$2"
+  local preserve_if_exists="${3:-false}"
+
+  if [[ $preserve_if_exists == true && -e $dst && $FORCE == false ]]; then
+    return 0
+  fi
+
+  mkdir -p "$(dirname "$dst")"
+  if [[ -e $dst ]]; then
+    if cmp -s "$src" "$dst" 2>/dev/null; then
+      return 0
+    fi
+    backup_file "$dst"
+  fi
+  cp -f "$src" "$dst"
+}
+
+# Sync config tree
+while IFS= read -r -d '' src; do
+  rel="${src#"$MANGOCHY_PATH/config/"}"
+  dst="$HOME/.config/$rel"
+  # Preserve personal mango overrides unless --force is passed
+  if [[ $rel == mango/*.conf && $rel != "mango/config.conf" ]]; then
+    copy_file "$src" "$dst" true
+  else
+    copy_file "$src" "$dst" false
+  fi
+done < <(find "$MANGOCHY_PATH/config" -type f -print0)
+
+# Symlink all bin scripts into ~/.local/bin
+mkdir -p "$HOME/.local/bin"
+for script in "$MANGOCHY_PATH/bin"/*; do
+  [[ -f $script && -x $script ]] || continue
+  ln -sfn "$script" "$HOME/.local/bin/$(basename "$script")"
+done
+
+if [[ -n $BACKUP_DIR ]]; then
+  echo "Backed up overwritten configs to: $BACKUP_DIR"
+fi
+echo "Synced Mangochy configs and ~/.local/bin symlinks."

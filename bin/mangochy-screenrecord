@@ -1,0 +1,105 @@
+#!/bin/bash
+set -euo pipefail
+
+STATE_DIR="$HOME/.local/state/mangochy"
+PID_FILE="$STATE_DIR/screenrecord.pid"
+FILE_REC="$STATE_DIR/screenrecord.path"
+DIR="$HOME/Videos/Screencasts"
+mkdir -p "$STATE_DIR" "$DIR"
+
+is_recording() {
+  if [[ -f $PID_FILE ]]; then
+    local pid
+    pid=$(<"$PID_FILE")
+    if [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null; then
+      return 0
+    fi
+    rm -f "$PID_FILE"
+  fi
+  return 1
+}
+
+signal_waybar() {
+  pkill -RTMIN+8 -x waybar 2>/dev/null || true
+}
+
+stop_recording() {
+  if ! is_recording; then
+    return 0
+  fi
+  local pid saved=""
+  pid=$(<"$PID_FILE")
+  [[ -f $FILE_REC ]] && saved=$(<"$FILE_REC")
+  kill -INT "$pid" 2>/dev/null || true
+  for _ in {1..20}; do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  rm -f "$PID_FILE" "$FILE_REC"
+  signal_waybar
+  notify-send -a Mangochy "Recording saved" "${saved:-$DIR}" 2>/dev/null || true
+}
+
+start_recording() {
+  local mode="${1:-region}"
+  local audio="${2:-false}"
+  local out="$DIR/recording-$(date +%Y-%m-%d_%H-%M-%S).mp4"
+
+  if is_recording; then
+    stop_recording
+    return 0
+  fi
+
+  local -a cmd=()
+  if command -v wf-recorder >/dev/null 2>&1; then
+    cmd=(wf-recorder -f "$out")
+    if [[ $mode == "region" ]]; then
+      local geom
+      geom=$(slurp) || return 0
+      cmd+=(-g "$geom")
+    elif [[ $mode == "output" ]]; then
+      local mon
+      mon=$(mmsg get all-monitors 2>/dev/null | jq -r '.[] | select(.active == true) | .name' 2>/dev/null | head -n 1 || true)
+      [[ -n $mon ]] && cmd+=(-o "$mon")
+    fi
+    [[ $audio == true ]] && cmd+=(-a)
+  elif command -v gpu-screen-recorder >/dev/null 2>&1; then
+    cmd=(gpu-screen-recorder -w screen -f 60 -o "$out")
+    [[ $audio == true ]] && cmd+=(-a default_output)
+  else
+    notify-send -a Mangochy "Recording error" "Neither wf-recorder nor gpu-screen-recorder is installed" 2>/dev/null || true
+    exit 1
+  fi
+
+  nohup "${cmd[@]}" >/dev/null 2>&1 &
+  echo $! >"$PID_FILE"
+  echo "$out" >"$FILE_REC"
+  disown || true
+  signal_waybar
+  notify-send -a Mangochy "Recording started" "Press Alt+Print or click the bar indicator to stop" 2>/dev/null || true
+}
+
+case "${1:-toggle}" in
+  toggle)
+    if is_recording; then
+      stop_recording
+    else
+      start_recording region false
+    fi
+    ;;
+  start-region) start_recording region false ;;
+  start-output) start_recording output false ;;
+  start-audio) start_recording output true ;;
+  stop) stop_recording ;;
+  status)
+    if is_recording; then
+      printf '{"text":"󰻂 REC","class":"recording","tooltip":"Click to stop recording"}\n'
+    else
+      printf '{"text":""}\n'
+    fi
+    ;;
+  *)
+    echo "Usage: mangochy-screenrecord [toggle|start-region|start-output|start-audio|stop|status]" >&2
+    exit 1
+    ;;
+esac

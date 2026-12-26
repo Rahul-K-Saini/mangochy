@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+
+STATE_DIR="$HOME/.local/state/mangochy/toggles"
+STATE_FILE="$STATE_DIR/nightlight"
+mkdir -p "$STATE_DIR"
+
+if pgrep -x wlsunset >/dev/null 2>&1; then
+  pkill -x wlsunset 2>/dev/null || true
+  rm -f "$STATE_FILE"
+  notify-send -a Mangochy "Nightlight" "Off" 2>/dev/null || true
+else
+  if command -v wlsunset >/dev/null 2>&1; then
+    nohup wlsunset -T 6500 -t 4000 >/dev/null 2>&1 &
+    disown || true
+    : >"$STATE_FILE"
+    notify-send -a Mangochy "Nightlight" "On (4000K)" 2>/dev/null || true
+  else
+    notify-send -a Mangochy "Nightlight" "wlsunset is not installed" 2>/dev/null || true
+    exit 1
+  fi
+fi

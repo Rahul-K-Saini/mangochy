@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+PRINT_ONLY=false
+
+if [[ ${1:-} == "--print" ]]; then
+  PRINT_ONLY=true
+fi
+
+collect_bindings() {
+  local file line body cat key desc
+  for file in "$MANGOCHY_PATH/default/mango/bindings.conf" "$HOME/.config/mango/bindings.conf"; do
+    [[ -f $file ]] || continue
+    while IFS= read -r line || [[ -n $line ]]; do
+      [[ $line == "# @bind "* ]] || continue
+      body="${line#\# @bind }"
+      IFS='|' read -r cat key desc <<<"$body"
+      cat="${cat#"${cat%%[![:space:]]*}"}"; cat="${cat%"${cat##*[![:space:]]}"}"
+      key="${key#"${key%%[![:space:]]*}"}"; key="${key%"${key##*[![:space:]]}"}"
+      desc="${desc#"${desc%%[![:space:]]*}"}"; desc="${desc%"${desc##*[![:space:]]}"}"
+      printf '%-14s  %-28s  %s\n' "$cat" "$key" "$desc"
+    done <"$file"
+  done
+}
+
+if [[ $PRINT_ONLY == true ]]; then
+  collect_bindings
+else
+  collect_bindings | fuzzel --dmenu --width=76 --lines=20 --prompt="Keybindings ❯ " >/dev/null || true
+fi

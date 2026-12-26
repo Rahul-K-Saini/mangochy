@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+
+browser="${BROWSER:-chromium}"
+declare -a args=()
+
+for arg in "$@"; do
+  if [[ $arg == "--private" ]]; then
+    if [[ $browser == *firefox* || $browser == *zen* ]]; then
+      args+=(--private-window)
+    else
+      args+=(--incognito)
+    fi
+  else
+    args+=("$arg")
+  fi
+done
+
+exec "$browser" "${args[@]}"

@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+
+APP_DIR="$HOME/.local/share/applications"
+ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
+
+[[ -d $APP_DIR ]] || exit 0
+
+target="${1:-}"
+if [[ -z $target ]]; then
+  mapfile -t apps < <(
+    grep -rl '^X-Mangochy-WebApp=true$' "$APP_DIR" 2>/dev/null \
+      | xargs -r -d '\n' -n 1 basename \
+      | sed 's/\.desktop$//' \
+      | sort
+  )
+  if (( ${#apps[@]} == 0 )); then
+    notify-send -a Mangochy "Web apps" "No Mangochy web apps installed" 2>/dev/null || true
+    exit 0
+  fi
+  target=$(printf '%s\n' "${apps[@]}" | fuzzel --dmenu --prompt="Remove web app ❯ ") || exit 0
+fi
+
+[[ -n $target ]] || exit 0
+desktop_file="$APP_DIR/${target}.desktop"
+if [[ ! -f $desktop_file ]]; then
+  echo "Error: web app not found: $desktop_file" >&2
+  exit 1
+fi
+
+slug=$(printf '%s\n' "$target" | tr '[:upper:]' '[:lower:]' | sed 's/[^[:alnum:]]\+/-/g; s/^-//; s/-$//')
+rm -f "$desktop_file" "$ICON_DIR/mangochy-${slug}".*
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
+notify-send -a Mangochy "Web app removed" "$target" 2>/dev/null || true
+echo "Removed web app: $target"

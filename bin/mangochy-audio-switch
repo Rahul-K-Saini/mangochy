@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+
+if ! command -v pactl >/dev/null 2>&1; then
+  notify-send -a Mangochy "Audio" "pactl is required to switch audio outputs" 2>/dev/null || true
+  exit 1
+fi
+
+mapfile -t sinks < <(pactl list short sinks | awk '{print $2}')
+(( ${#sinks[@]} > 0 )) || exit 0
+
+current=$(pactl get-default-sink)
+next_idx=0
+for i in "${!sinks[@]}"; do
+  if [[ ${sinks[$i]} == "$current" ]]; then
+    next_idx=$(( (i + 1) % ${#sinks[@]} ))
+    break
+  fi
+done
+
+target="${sinks[$next_idx]}"
+pactl set-default-sink "$target"
+
+while IFS=$'\t' read -r input_id _; do
+  [[ -n $input_id ]] && pactl move-sink-input "$input_id" "$target" 2>/dev/null || true
+done < <(pactl list short sink-inputs)
+
+notify-send -a Mangochy "Audio output" "$target" 2>/dev/null || true

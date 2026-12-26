@@ -1,0 +1,75 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+FORCE=false
+THEME_NAME=""
+
+while (( $# > 0 )); do
+  case "$1" in
+    --force)
+      FORCE=true
+      shift
+      ;;
+    *)
+      THEME_NAME="$1"
+      shift
+      ;;
+  esac
+done
+
+if [[ -z $THEME_NAME ]]; then
+  THEME_NAME=$("$MANGOCHY_PATH/bin/mangochy-theme-current")
+fi
+
+COLORS_FILE=""
+if [[ -f $HOME/.config/mangochy/themes/$THEME_NAME/colors.toml ]]; then
+  COLORS_FILE="$HOME/.config/mangochy/themes/$THEME_NAME/colors.toml"
+elif [[ -f $MANGOCHY_PATH/themes/$THEME_NAME/colors.toml ]]; then
+  COLORS_FILE="$MANGOCHY_PATH/themes/$THEME_NAME/colors.toml"
+else
+  echo "Error: theme colors not found for $THEME_NAME" >&2
+  exit 1
+fi
+
+OUT_DIR="$HOME/.cache/mangochy/backgrounds"
+OUT_FILE="$OUT_DIR/$THEME_NAME.png"
+mkdir -p "$OUT_DIR"
+
+if [[ -f $OUT_FILE && $FORCE == false ]]; then
+  echo "$OUT_FILE"
+  exit 0
+fi
+
+command -v magick >/dev/null 2>&1 || {
+  echo "Error: imagemagick (magick) is required to generate backgrounds" >&2
+  exit 1
+}
+
+get_color() {
+  local key="$1"
+  local fallback="$2"
+  local val
+  val=$(sed -nE "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*\"([^\"]+)\".*/\1/p" "$COLORS_FILE" | head -n 1)
+  echo "${val:-$fallback}"
+}
+
+bg=$(get_color background "#1a1b26")
+darker=$(get_color darker_background "$bg")
+lighter=$(get_color lighter_background "$bg")
+accent=$(get_color accent "#7aa2f7")
+
+# Minimal 3840x2160 geometric wallpaper inspired by Omarchy's clean aesthetic
+magick -size 3840x2160 "gradient:${darker}-${bg}" \
+  -fill "$lighter" -draw "polygon 0,2160 1550,2160 2200,0 0,0" \
+  -fill none -stroke "${accent}8c" -strokewidth 6 \
+    -draw "circle 1920,1080 1920,760" \
+  -fill none -stroke "${accent}47" -strokewidth 2 \
+    -draw "circle 1920,1080 1920,620" \
+  -fill "${accent}d9" -stroke none \
+    -draw "roundrectangle 1884,1044 1956,1116 14,14" \
+  -fill "$bg" -stroke none \
+    -draw "roundrectangle 1902,1062 1938,1098 6,6" \
+  "$OUT_FILE"
+
+echo "$OUT_FILE"

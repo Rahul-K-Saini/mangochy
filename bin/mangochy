@@ -1,0 +1,107 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+
+usage() {
+  cat <<'EOF'
+Usage: mangochy <command> [args...]
+
+Commands:
+  menu [section]              Open the Mangochy Fuzzel menu
+  theme list|current|set|next Manage desktop themes (24 built-in)
+  bg next|apply|generate      Manage desktop wallpapers
+  keybindings [--print]       Show or print MangoWM keybindings
+  webapp install|remove       Install or remove Chromium web apps
+  toggle bar|effects|idle|nightlight|dnd
+                              Toggle desktop features
+  capture region|window|output|record|color|ocr
+                              Screenshot, record, color picker, OCR
+  refresh [--backup|--force]  Sync configs and bin symlinks
+  doctor                      Validate configs, theme, and packages
+  version                     Show Mangochy version
+  help                        Show this help message
+EOF
+}
+
+cmd="${1:-help}"
+shift || true
+
+case "$cmd" in
+  menu)
+    exec "$MANGOCHY_PATH/bin/mangochy-menu" "$@"
+    ;;
+  theme)
+    sub="${1:-list}"
+    shift || true
+    case "$sub" in
+      list) exec "$MANGOCHY_PATH/bin/mangochy-theme-list" "$@" ;;
+      current) exec "$MANGOCHY_PATH/bin/mangochy-theme-current" "$@" ;;
+      set) exec "$MANGOCHY_PATH/bin/mangochy-theme-set" "$@" ;;
+      next) exec "$MANGOCHY_PATH/bin/mangochy-theme-next" "$@" ;;
+      *) echo "Usage: mangochy theme list|current|set <name>|next" >&2; exit 1 ;;
+    esac
+    ;;
+  bg)
+    sub="${1:-next}"
+    shift || true
+    case "$sub" in
+      next) exec "$MANGOCHY_PATH/bin/mangochy-bg-next" "$@" ;;
+      apply) exec "$MANGOCHY_PATH/bin/mangochy-bg-apply" "$@" ;;
+      generate) exec "$MANGOCHY_PATH/bin/mangochy-bg-generate" "$@" ;;
+      *) echo "Usage: mangochy bg next|apply [path]|generate [theme]" >&2; exit 1 ;;
+    esac
+    ;;
+  keybindings|binds)
+    exec "$MANGOCHY_PATH/bin/mangochy-keybindings" "$@"
+    ;;
+  webapp)
+    sub="${1:-install}"
+    shift || true
+    case "$sub" in
+      install) exec "$MANGOCHY_PATH/bin/mangochy-webapp-install" "$@" ;;
+      remove) exec "$MANGOCHY_PATH/bin/mangochy-webapp-remove" "$@" ;;
+      *) echo "Usage: mangochy webapp install|remove" >&2; exit 1 ;;
+    esac
+    ;;
+  toggle)
+    sub="${1:-}"
+    shift || true
+    case "$sub" in
+      bar) exec "$MANGOCHY_PATH/bin/mangochy-toggle-bar" "$@" ;;
+      effects) exec "$MANGOCHY_PATH/bin/mangochy-toggle-effects" "$@" ;;
+      idle) exec "$MANGOCHY_PATH/bin/mangochy-toggle-idle" "$@" ;;
+      nightlight) exec "$MANGOCHY_PATH/bin/mangochy-toggle-nightlight" "$@" ;;
+      dnd) exec "$MANGOCHY_PATH/bin/mangochy-toggle-dnd" "$@" ;;
+      *) echo "Usage: mangochy toggle bar|effects|idle|nightlight|dnd" >&2; exit 1 ;;
+    esac
+    ;;
+  capture)
+    sub="${1:-region}"
+    shift || true
+    case "$sub" in
+      region|window|output) exec "$MANGOCHY_PATH/bin/mangochy-screenshot" "$sub" "$@" ;;
+      record) exec "$MANGOCHY_PATH/bin/mangochy-screenrecord" "$@" ;;
+      color) exec "$MANGOCHY_PATH/bin/mangochy-colorpicker" "$@" ;;
+      ocr) exec "$MANGOCHY_PATH/bin/mangochy-ocr" "$@" ;;
+      *) echo "Usage: mangochy capture region|window|output|record|color|ocr" >&2; exit 1 ;;
+    esac
+    ;;
+  refresh)
+    exec "$MANGOCHY_PATH/bin/mangochy-refresh" "$@"
+    ;;
+  doctor)
+    exec "$MANGOCHY_PATH/bin/mangochy-doctor" "$@"
+    ;;
+  version|--version|-v)
+    cat "$MANGOCHY_PATH/version"
+    ;;
+  help|--help|-h)
+    usage
+    ;;
+  *)
+    echo "Unknown command: $cmd" >&2
+    usage >&2
+    exit 1
+    ;;
+esac

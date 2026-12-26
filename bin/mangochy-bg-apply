@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+BG="${1:-}"
+CURRENT_LINK="$HOME/.local/state/mangochy/current/background"
+
+if [[ -n $BG ]]; then
+  if [[ ! -f $BG ]]; then
+    echo "Error: wallpaper not found: $BG" >&2
+    exit 1
+  fi
+  BG=$(realpath "$BG")
+  mkdir -p "$(dirname "$CURRENT_LINK")"
+  ln -sfn "$BG" "$CURRENT_LINK"
+elif [[ -f $CURRENT_LINK ]]; then
+  BG=$(realpath "$CURRENT_LINK")
+else
+  theme=$("$MANGOCHY_PATH/bin/mangochy-theme-current")
+  BG=$("$MANGOCHY_PATH/bin/mangochy-bg-generate" "$theme" 2>/dev/null || true)
+  if [[ -n $BG && -f $BG ]]; then
+    mkdir -p "$(dirname "$CURRENT_LINK")"
+    ln -sfn "$BG" "$CURRENT_LINK"
+  fi
+fi
+
+[[ -n $BG && -f $BG ]] || exit 0
+[[ -n ${WAYLAND_DISPLAY:-} ]] || exit 0
+command -v swaybg >/dev/null 2>&1 || exit 0
+
+old_pids=$(pgrep -x swaybg 2>/dev/null || true)
+nohup swaybg -i "$BG" -m fill >/dev/null 2>&1 &
+disown || true
+
+# Kill previous swaybg after new surface paints to avoid flashing
+if [[ -n $old_pids ]]; then
+  sleep 0.2
+  for pid in $old_pids; do
+    kill "$pid" 2>/dev/null || true
+  done
+fi

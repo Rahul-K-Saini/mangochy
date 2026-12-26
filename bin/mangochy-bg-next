@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+CURRENT_LINK="$HOME/.local/state/mangochy/current/background"
+theme=$("$MANGOCHY_PATH/bin/mangochy-theme-current")
+generated="$HOME/.cache/mangochy/backgrounds/$theme.png"
+
+if [[ ! -f $generated ]]; then
+  "$MANGOCHY_PATH/bin/mangochy-bg-generate" "$theme" >/dev/null 2>&1 || true
+fi
+
+mapfile -t wallpapers < <(
+  {
+    [[ -f $generated ]] && printf '%s\n' "$generated"
+    for dir in "$HOME/Pictures/Wallpapers" "$HOME/.config/mangochy/backgrounds"; do
+      [[ -d $dir ]] || continue
+      find "$dir" -maxdepth 2 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \)
+    done
+  } | sort -u
+)
+
+(( ${#wallpapers[@]} > 0 )) || exit 0
+
+current=""
+[[ -f $CURRENT_LINK ]] && current=$(realpath "$CURRENT_LINK")
+
+next_idx=0
+for i in "${!wallpapers[@]}"; do
+  if [[ $(realpath "${wallpapers[$i]}") == "$current" ]]; then
+    next_idx=$(( (i + 1) % ${#wallpapers[@]} ))
+    break
+  fi
+done
+
+"$MANGOCHY_PATH/bin/mangochy-bg-apply" "${wallpapers[$next_idx]}"

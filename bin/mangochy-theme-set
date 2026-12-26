@@ -1,0 +1,225 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+THEME_NAME=""
+NO_BG=false
+
+while (( $# > 0 )); do
+  case "$1" in
+    --no-bg)
+      NO_BG=true
+      shift
+      ;;
+    -h|--help)
+      echo "Usage: mangochy-theme-set [--no-bg] <theme-name>"
+      exit 0
+      ;;
+    -*)
+      echo "Unknown option: $1" >&2
+      exit 1
+      ;;
+    *)
+      THEME_NAME="$1"
+      shift
+      ;;
+  esac
+done
+
+if [[ -z $THEME_NAME ]]; then
+  echo "Usage: mangochy-theme-set [--no-bg] <theme-name>" >&2
+  exit 1
+fi
+
+THEME_DIR=""
+if [[ -f $HOME/.config/mangochy/themes/$THEME_NAME/colors.toml ]]; then
+  THEME_DIR="$HOME/.config/mangochy/themes/$THEME_NAME"
+elif [[ -f $MANGOCHY_PATH/themes/$THEME_NAME/colors.toml ]]; then
+  THEME_DIR="$MANGOCHY_PATH/themes/$THEME_NAME"
+else
+  echo "Error: theme not found: $THEME_NAME" >&2
+  exit 1
+fi
+
+CURRENT_DIR="$HOME/.local/state/mangochy/current"
+OUT_DIR="$CURRENT_DIR/theme"
+mkdir -p "$OUT_DIR" "$HOME/.config/waybar" "$HOME/.config/swayosd" "$HOME/.config/btop/themes"
+
+trim() {
+  local v="$1"
+  v="${v#"${v%%[![:space:]]*}"}"
+  v="${v%"${v##*[![:space:]]}"}"
+  REPLY="$v"
+}
+
+declare -A COLORS=()
+while IFS= read -r line || [[ -n $line ]]; do
+  [[ $line =~ ^[[:space:]]*# ]] && continue
+  if [[ $line =~ ^[[:space:]]*([A-Za-z0-9_]+)[[:space:]]*=[[:space:]]*\"([^\"]*)\" ]]; then
+    key="${BASH_REMATCH[1]}"
+    val="${BASH_REMATCH[2]}"
+    trim "$val"
+    COLORS["$key"]="$REPLY"
+  elif [[ $line =~ ^[[:space:]]*([A-Za-z0-9_]+)[[:space:]]*=[[:space:]]*\'([^\']*)\' ]]; then
+    key="${BASH_REMATCH[1]}"
+    val="${BASH_REMATCH[2]}"
+    trim "$val"
+    COLORS["$key"]="$REPLY"
+  fi
+done <"$THEME_DIR/colors.toml"
+
+# Sane fallbacks for optional keys across themes
+COLORS[mode]="${COLORS[mode]:-dark}"
+COLORS[orange]="${COLORS[orange]:-${COLORS[bright_yellow]:-${COLORS[yellow]:-#e0af68}}}"
+COLORS[brown]="${COLORS[brown]:-${COLORS[yellow]:-#e0af68}}"
+COLORS[selection_background]="${COLORS[selection_background]:-${COLORS[selection]:-#292e42}}"
+COLORS[selection_foreground]="${COLORS[selection_foreground]:-${COLORS[bright_foreground]:-${COLORS[foreground]:-#c0caf5}}}"
+
+# Populate <key>_strip variants (no leading '#') for foot, fuzzel, mango, hyprlock
+map_file=$(mktemp)
+trap 'rm -f "$map_file"' EXIT
+
+for key in "${!COLORS[@]}"; do
+  val="${COLORS[$key]}"
+  printf '%s\t%s\n' "$key" "$val" >>"$map_file"
+  if [[ $val == \#* ]]; then
+    printf '%s_strip\t%s\n' "$key" "${val#\#}" >>"$map_file"
+  fi
+done
+
+render_template() {
+  local tpl="$1"
+  local dest="$2"
+  awk -F'\t' '
+    NR == FNR {
+      vals[$1] = $2
+      next
+    }
+    {
+      line = $0
+      out = ""
+      while (match(line, /\{\{[[:space:]]*[A-Za-z0-9_]+[[:space:]]*\}\}/)) {
+        out = out substr(line, 1, RSTART - 1)
+        tok = substr(line, RSTART + 2, RLENGTH - 4)
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", tok)
+        if (tok in vals) {
+          out = out vals[tok]
+        } else {
+          out = out substr(line, RSTART, RLENGTH)
+        }
+        line = substr(line, RSTART + RLENGTH)
+      }
+      print out line
+    }
+  ' "$map_file" "$tpl" >"$dest"
+}
+
+for tpl_dir in "$MANGOCHY_PATH/templates" "$HOME/.config/mangochy/templates"; do
+  [[ -d $tpl_dir ]] || continue
+  for tpl in "$tpl_dir"/*.tpl; do
+    [[ -f $tpl ]] || continue
+    out_name="$(basename "$tpl" .tpl)"
+    render_template "$tpl" "$OUT_DIR/$out_name"
+  done
+done
+
+# Copy metadata and optional app-specific theme overrides
+cp -f "$THEME_DIR/colors.toml" "$OUT_DIR/colors.toml"
+for opt_file in neovim.lua preview.png; do
+  if [[ -f $THEME_DIR/$opt_file ]]; then
+    cp -f "$THEME_DIR/$opt_file" "$OUT_DIR/$opt_file"
+  else
+    rm -f "$OUT_DIR/$opt_file"
+  fi
+done
+
+# btop: prefer theme's native btop.theme, fall back to rendered template
+if [[ -f $THEME_DIR/btop.theme ]]; then
+  cp -f "$THEME_DIR/btop.theme" "$HOME/.config/btop/themes/mangochy.theme"
+elif [[ -f $OUT_DIR/btop.theme ]]; then
+  cp -f "$OUT_DIR/btop.theme" "$HOME/.config/btop/themes/mangochy.theme"
+fi
+
+# Waybar & SwayOSD read local CSS files directly
+if [[ -f $OUT_DIR/waybar-colors.css ]]; then
+  cp -f "$OUT_DIR/waybar-colors.css" "$HOME/.config/waybar/theme.css"
+fi
+if [[ -f $OUT_DIR/swayosd.css ]]; then
+  cp -f "$OUT_DIR/swayosd.css" "$HOME/.config/swayosd/style.css"
+fi
+
+printf '%s\n' "$THEME_NAME" >"$CURRENT_DIR/theme.name"
+
+# Generate and point background symlink unless --no-bg
+if [[ $NO_BG == false ]]; then
+  bg_path=$("$MANGOCHY_PATH/bin/mangochy-bg-generate" "$THEME_NAME" 2>/dev/null || true)
+  if [[ -n $bg_path && -f $bg_path ]]; then
+    ln -sfn "$bg_path" "$CURRENT_DIR/background"
+  fi
+fi
+
+broadcast_foot_osc() {
+  local foot_pids foot_osc="" i key code
+  foot_pids=$(pgrep -x foot 2>/dev/null) || return 0
+
+  declare -A osc_map=(
+    [10]=foreground
+    [11]=background
+    [12]=bright_foreground
+    [17]=selection_background
+    [19]=selection_foreground
+  )
+  for code in 10 11 12 17 19; do
+    key="${osc_map[$code]}"
+    [[ -n ${COLORS[$key]:-} ]] && foot_osc+="$(printf '\033]%s;%s\007' "$code" "${COLORS[$key]}")"
+  done
+
+  local -a palette=(
+    background red green yellow blue magenta cyan foreground
+    muted bright_red bright_green bright_yellow bright_blue bright_magenta bright_cyan bright_foreground
+  )
+  for i in "${!palette[@]}"; do
+    key="${palette[$i]}"
+    [[ -n ${COLORS[$key]:-} ]] && foot_osc+="$(printf '\033]4;%d;%s\007' "$i" "${COLORS[$key]}")"
+  done
+
+  [[ -n $foot_osc ]] || return 0
+
+  declare -A seen_ttys=()
+  local foot_pid fdinfo k v tty
+  for foot_pid in $foot_pids; do
+    for fdinfo in "/proc/$foot_pid/fdinfo"/*; do
+      [[ -r $fdinfo ]] || continue
+      while IFS=$' \t:' read -r k v _; do
+        if [[ $k == "tty-index" && $v =~ ^[0-9]+$ ]]; then
+          tty="/dev/pts/$v"
+          if [[ -z ${seen_ttys[$tty]:-} ]]; then
+            seen_ttys["$tty"]=1
+            { printf '%s' "$foot_osc" >"$tty"; } 2>/dev/null || true
+          fi
+        fi
+      done <"$fdinfo" 2>/dev/null || true
+    done
+  done
+}
+
+# Live session reloads
+if [[ -n ${WAYLAND_DISPLAY:-} ]]; then
+  if [[ $NO_BG == false ]]; then
+    "$MANGOCHY_PATH/bin/mangochy-bg-apply" >/dev/null 2>&1 || true
+  fi
+  if command -v mmsg >/dev/null 2>&1; then
+    mmsg dispatch reload_config >/dev/null 2>&1 || true
+  fi
+  broadcast_foot_osc || true
+  if command -v makoctl >/dev/null 2>&1; then
+    makoctl reload >/dev/null 2>&1 || true
+  fi
+  pkill -USR2 -x waybar 2>/dev/null || true
+  if command -v gsettings >/dev/null 2>&1; then
+    gsettings set org.gnome.desktop.interface color-scheme "prefer-${COLORS[mode]}" >/dev/null 2>&1 || true
+  fi
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -a Mangochy "Theme applied" "$THEME_NAME" 2>/dev/null || true
+  fi
+fi

@@ -1,0 +1,72 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+export MANGOCHY_PATH
+export PATH="$MANGOCHY_PATH/bin:$HOME/.local/bin:$PATH"
+
+# Import runtime session variables into D-Bus and systemd user manager
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+  dbus-update-activation-environment --systemd \
+    WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
+    MANGO_INSTANCE_SIGNATURE MANGOCHY_PATH PATH QT_QPA_PLATFORM GDK_BACKEND \
+    XCURSOR_THEME XCURSOR_SIZE 2>/dev/null || true
+fi
+
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user import-environment \
+    WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
+    MANGO_INSTANCE_SIGNATURE MANGOCHY_PATH PATH 2>/dev/null || true
+fi
+
+# Ensure a theme is rendered before launching bar/notifications
+if [[ ! -f $HOME/.local/state/mangochy/current/theme.name ]]; then
+  "$MANGOCHY_PATH/bin/mangochy-theme-set" tokyo-night >/dev/null 2>&1 || true
+fi
+
+start_once() {
+  local proc="$1"
+  shift
+  if command -v "$1" >/dev/null 2>&1 && ! pgrep -x "$proc" >/dev/null 2>&1; then
+    nohup "$@" >/dev/null 2>&1 &
+    disown || true
+  fi
+}
+
+# Polkit authentication agent
+if [[ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]] \
+  && ! pgrep -f polkit-gnome-authentication-agent-1 >/dev/null 2>&1; then
+  nohup /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
+  disown || true
+fi
+
+# Core desktop services
+start_once mako mako
+start_once waybar waybar
+start_once swayosd-server swayosd-server
+
+# Clipboard history & persistence
+if command -v wl-paste >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1; then
+  if ! pgrep -f "wl-paste --type text --watch cliphist" >/dev/null 2>&1; then
+    nohup wl-paste --type text --watch cliphist store >/dev/null 2>&1 &
+    disown || true
+  fi
+  if ! pgrep -f "wl-paste --type image --watch cliphist" >/dev/null 2>&1; then
+    nohup wl-paste --type image --watch cliphist store >/dev/null 2>&1 &
+    disown || true
+  fi
+fi
+
+if command -v wl-clip-persist >/dev/null 2>&1 && ! pgrep -x wl-clip-persist >/dev/null 2>&1; then
+  nohup wl-clip-persist --clipboard regular >/dev/null 2>&1 &
+  disown || true
+fi
+
+# Wallpaper & idle daemon
+"$MANGOCHY_PATH/bin/mangochy-bg-apply" >/dev/null 2>&1 || true
+"$MANGOCHY_PATH/bin/mangochy-toggle-idle" init >/dev/null 2>&1 || true
+
+# Restore nightlight if previously enabled
+if [[ -f $HOME/.local/state/mangochy/toggles/nightlight ]]; then
+  start_once wlsunset wlsunset -T 6500 -t 4000
+fi

@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ ${1:-} == "clear" ]]; then
+  cliphist wipe
+  notify-send -a Mangochy "Clipboard" "History cleared" 2>/dev/null || true
+  exit 0
+fi
+
+selection=$(cliphist list | fuzzel --dmenu --prompt="Clipboard ❯ " --width=64 --lines=14) || exit 0
+[[ -n $selection ]] && printf '%s\n' "$selection" | cliphist decode | wl-copy

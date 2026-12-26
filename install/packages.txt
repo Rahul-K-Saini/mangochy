@@ -1,0 +1,97 @@
+# Mangochy package list. Everything here is available in the CachyOS / Arch
+# repositories, so no AUR helper is required for the base install.
+# Lines starting with '#' and blank lines are ignored.
+
+# --- Compositor & session -------------------------------------------------
+mangowm
+xdg-desktop-portal-wlr
+xdg-desktop-portal-gtk
+xorg-xwayland
+polkit-gnome
+gnome-keyring
+qt6-wayland
+qt5-wayland
+
+# --- Desktop shell (bar, launcher, notifications, OSD, lock, idle) --------
+waybar
+fuzzel
+mako
+libnotify
+swayosd
+hyprlock
+swayidle
+swaybg
+wlopm
+wlsunset
+wlr-randr
+nwg-displays
+
+# --- Capture & clipboard --------------------------------------------------
+grim
+slurp
+satty
+gpu-screen-recorder
+wf-recorder
+hyprpicker
+tesseract
+tesseract-data-eng
+wl-clipboard
+wl-clip-persist
+cliphist
+wtype
+
+# --- Hardware control TUIs ------------------------------------------------
+networkmanager
+impala
+bluez
+bluez-utils
+bluetui
+wiremix
+pipewire
+pipewire-pulse
+wireplumber
+brightnessctl
+playerctl
+power-profiles-daemon
+
+# --- Terminal & shell -----------------------------------------------------
+foot
+fish
+starship
+zoxide
+eza
+fzf
+bat
+fd
+ripgrep
+btop
+fastfetch
+lazygit
+neovim
+yazi
+tldr
+gum
+jq
+curl
+imagemagick
+less
+man-db
+unzip
+
+# --- Apps -----------------------------------------------------------------
+chromium
+nautilus
+gvfs
+mpv
+imv
+pavucontrol
+
+# --- Fonts & looks --------------------------------------------------------
+ttf-jetbrains-mono-nerd
+noto-fonts
+noto-fonts-emoji
+noto-fonts-cjk
+papirus-icon-theme
+adw-gtk-theme
+bibata-cursor-theme
+xdg-user-dirs

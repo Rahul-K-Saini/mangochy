@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+
+STATE_DIR="$HOME/.local/state/mangochy/toggles"
+STATE_FILE="$STATE_DIR/effects"
+mkdir -p "$STATE_DIR"
+
+if [[ -f $STATE_FILE ]]; then
+  rm -f "$STATE_FILE"
+  if command -v mmsg >/dev/null 2>&1; then
+    mmsg dispatch setoption,blur,0 >/dev/null 2>&1 || true
+    mmsg dispatch setoption,blur_layer,0 >/dev/null 2>&1 || true
+    mmsg dispatch setoption,shadows,0 >/dev/null 2>&1 || true
+    mmsg dispatch setoption,border_radius,0 >/dev/null 2>&1 || true
+  fi
+  notify-send -a Mangochy "Effects" "Disabled (battery-saver mode)" 2>/dev/null || true
+else
+  : >"$STATE_FILE"
+  if command -v mmsg >/dev/null 2>&1; then
+    mmsg dispatch setoption,blur,1 >/dev/null 2>&1 || true
+    mmsg dispatch setoption,blur_layer,1 >/dev/null 2>&1 || true
+    mmsg dispatch setoption,shadows,1 >/dev/null 2>&1 || true
+    mmsg dispatch setoption,border_radius,8 >/dev/null 2>&1 || true
+  fi
+  notify-send -a Mangochy "Effects" "Enabled (blur, shadows, rounded corners)" 2>/dev/null || true
+fi

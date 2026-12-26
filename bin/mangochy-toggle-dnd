@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+
+signal_waybar() {
+  pkill -RTMIN+9 -x waybar 2>/dev/null || true
+}
+
+is_dnd() {
+  command -v makoctl >/dev/null 2>&1 || return 1
+  makoctl mode 2>/dev/null | grep -qx 'do-not-disturb'
+}
+
+if [[ ${1:-toggle} == "status" ]]; then
+  if is_dnd; then
+    printf '{"text":"󰂛","class":"active","tooltip":"Do Not Disturb is enabled (click to disable)"}\n'
+  else
+    printf '{"text":""}\n'
+  fi
+  exit 0
+fi
+
+if ! command -v makoctl >/dev/null 2>&1; then
+  exit 1
+fi
+
+makoctl mode -t do-not-disturb >/dev/null 2>&1 || true
+signal_waybar
+if ! is_dnd; then
+  notify-send -a Mangochy "Notifications" "Do Not Disturb off" 2>/dev/null || true
+fi

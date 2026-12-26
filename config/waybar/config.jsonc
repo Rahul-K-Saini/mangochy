@@ -1,0 +1,143 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 30,
+  "spacing": 4,
+  "modules-left": [
+    "custom/menu",
+    "mango/workspaces",
+    "mango/layout",
+    "mango/keymode",
+    "mango/window"
+  ],
+  "modules-center": [
+    "clock",
+    "custom/screenrecording",
+    "custom/dnd"
+  ],
+  "modules-right": [
+    "tray",
+    "bluetooth",
+    "network",
+    "pulseaudio",
+    "backlight",
+    "cpu",
+    "memory",
+    "power-profiles-daemon",
+    "battery"
+  ],
+  "custom/menu": {
+    "format": "󰣇",
+    "tooltip": true,
+    "tooltip-format": "Mangochy Menu (Super+Space)",
+    "on-click": "mangochy-menu"
+  },
+  "mango/workspaces": {
+    "format": "{index}",
+    "on-click": "activate",
+    "on-click-right": "toggle",
+    "hide-empty": false
+  },
+  "mango/layout": {
+    "format": "{}"
+  },
+  "mango/keymode": {
+    "format": "{}"
+  },
+  "mango/window": {
+    "format": "{}",
+    "max-length": 48,
+    "separate-outputs": true
+  },
+  "clock": {
+    "format": "{:%a %d %b  %H:%M}",
+    "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>",
+    "format-alt": "{:%Y-%m-%d  %H:%M:%S}"
+  },
+  "custom/screenrecording": {
+    "exec": "mangochy-screenrecord status",
+    "return-type": "json",
+    "signal": 8,
+    "interval": 5,
+    "on-click": "mangochy-screenrecord stop"
+  },
+  "custom/dnd": {
+    "exec": "mangochy-toggle-dnd status",
+    "return-type": "json",
+    "signal": 9,
+    "interval": "once",
+    "on-click": "mangochy-toggle-dnd"
+  },
+  "tray": {
+    "icon-size": 15,
+    "spacing": 8
+  },
+  "bluetooth": {
+    "format": "󰂯",
+    "format-disabled": "󰂲",
+    "format-connected": "󰂱 {num_connections}",
+    "tooltip-format": "{controller_alias}\t{controller_address}",
+    "tooltip-format-connected": "{controller_alias}\n{device_enumerate}",
+    "tooltip-format-enumerate-connected": "{device_alias}\t{device_battery_percentage}%",
+    "on-click": "mangochy-launch-tui bluetui"
+  },
+  "network": {
+    "format-wifi": "󰤨 {signalStrength}%",
+    "format-ethernet": "󰈀 {ipaddr}",
+    "format-disconnected": "󰤭",
+    "tooltip-format": "{ifname}: {ipaddr}/{cidr}",
+    "tooltip-format-wifi": "{essid} ({signalStrength}%) — {ipaddr}",
+    "on-click": "mangochy-launch-tui impala"
+  },
+  "pulseaudio": {
+    "format": "{icon} {volume}%",
+    "format-muted": "󰝟",
+    "format-icons": {
+      "default": ["󰕿", "󰖀", "󰕾"],
+      "headphone": "󰋋",
+      "headset": "󰋎"
+    },
+    "scroll-step": 5,
+    "on-click": "mangochy-launch-tui wiremix",
+    "on-click-right": "mangochy-audio-switch",
+    "on-click-middle": "mangochy-osd volume-mute"
+  },
+  "backlight": {
+    "format": "{icon} {percent}%",
+    "format-icons": ["󰃞", "󰃟", "󰃠"],
+    "on-scroll-up": "mangochy-osd brightness-up",
+    "on-scroll-down": "mangochy-osd brightness-down"
+  },
+  "cpu": {
+    "format": " {usage}%",
+    "interval": 2,
+    "on-click": "mangochy-launch-tui btop"
+  },
+  "memory": {
+    "format": " {percentage}%",
+    "interval": 5,
+    "tooltip-format": "{used:0.1f}G / {total:0.1f}G",
+    "on-click": "mangochy-launch-tui btop"
+  },
+  "power-profiles-daemon": {
+    "format": "{icon}",
+    "tooltip-format": "Power profile: {profile}",
+    "format-icons": {
+      "default": "󰾅",
+      "performance": "󰓅",
+      "balanced": "󰾅",
+      "power-saver": "󰌪"
+    }
+  },
+  "battery": {
+    "states": {
+      "warning": 30,
+      "critical": 15
+    },
+    "format": "{icon} {capacity}%",
+    "format-charging": "󰂄 {capacity}%",
+    "format-plugged": "󰚥 {capacity}%",
+    "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"],
+    "tooltip-format": "{timeTo}"
+  }
+}

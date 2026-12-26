@@ -1,0 +1,169 @@
+#!/bin/bash
+set -euo pipefail
+
+choice=$(fuzzel --dmenu --prompt="Emoji ❯ " --width=40 --lines=14 <<'EOF'
+😀 Grinning Face
+😃 Smiley Face
+😄 Smile
+😁 Beaming Face
+😆 Laughing
+😅 Sweat Smile
+🤣 ROFL
+😂 Joy
+🙂 Slightly Smiling
+😉 Wink
+😊 Blush
+😍 Heart Eyes
+🥰 Smiling with Hearts
+😘 Kiss
+😎 Sunglasses
+🤓 Nerd
+🧐 Monocle
+🤔 Thinking
+🫡 Saluting
+🤫 Shushing
+🤨 Raised Eyebrow
+😐 Neutral
+🙄 Eye Roll
+😏 Smirk
+😴 Sleeping
+🤯 Exploding Head
+😱 Screaming
+🥳 Party
+😤 Triumph
+😡 Angry
+😢 Crying
+😭 Loudly Crying
+💀 Skull
+👻 Ghost
+🤖 Robot
+👽 Alien
+👍 Thumbs Up
+👎 Thumbs Down
+👌 OK Hand
+✌️ Peace
+🤞 Crossed Fingers
+🤟 Love-You
+👏 Clapping
+🙌 Raised Hands
+🙏 Pray / Thanks
+🤝 Handshake
+💪 Muscle
+👀 Eyes
+🧠 Brain
+❤️ Red Heart
+🧡 Orange Heart
+💛 Yellow Heart
+💚 Green Heart
+💙 Blue Heart
+💜 Purple Heart
+🖤 Black Heart
+🤍 White Heart
+💔 Broken Heart
+💯 100
+🔥 Fire
+✨ Sparkles
+⭐ Star
+🌟 Glowing Star
+⚡ Lightning
+💥 Boom
+🎉 Party Popper
+🎊 Confetti
+🏆 Trophy
+🥇 Gold Medal
+🎯 Bullseye
+🚀 Rocket
+🛸 Flying Saucer
+☕ Coffee
+🍵 Tea
+🍺 Beer
+🍕 Pizza
+🍔 Burger
+🌮 Taco
+🍣 Sushi
+🍎 Apple
+🥑 Avocado
+🍋 Lemon
+🥭 Mango
+🌈 Rainbow
+☀️ Sun
+🌙 Moon
+⛅ Partly Cloudy
+🌧️ Rain
+❄️ Snow
+🌊 Wave
+🌍 Earth
+🌱 Seedling
+🌲 Evergreen
+🍀 Four Leaf Clover
+🐧 Penguin
+🐱 Cat
+🐶 Dog
+🦊 Fox
+🦉 Owl
+🐢 Turtle
+🦋 Butterfly
+🐝 Bee
+💻 Laptop
+🖥️ Desktop
+⌨️ Keyboard
+🖱️ Mouse
+📱 Phone
+🔧 Wrench
+🔨 Hammer
+⚙️ Gear
+🛠️ Tools
+🔒 Lock
+🔓 Unlock
+🔑 Key
+🛡️ Shield
+🐛 Bug
+🧪 Test Tube
+🔬 Microscope
+📦 Package
+📁 Folder
+📄 File
+📝 Memo
+📋 Clipboard
+📌 Pushpin
+📎 Paperclip
+🔗 Link
+🔍 Search
+📊 Chart
+📈 Graph Up
+📉 Graph Down
+⏱️ Stopwatch
+⏰ Alarm
+📅 Calendar
+💡 Light Bulb
+🔔 Bell
+🔕 Bell Slash
+📣 Megaphone
+💬 Speech Balloon
+⚠️ Warning
+❌ Cross Mark
+✅ Check Mark
+❓ Question Mark
+❗ Exclamation Mark
+➕ Plus
+➖ Minus
+➡️ Right Arrow
+⬅️ Left Arrow
+⬆️ Up Arrow
+⬇️ Down Arrow
+🔄 Refresh
+♻️ Recycle
+🎵 Musical Note
+🎧 Headphones
+🎬 Clapper Board
+🎮 Gamepad
+📸 Camera
+🎨 Palette
+EOF
+) || exit 0
+
+glyph="${choice%% *}"
+if [[ -n $glyph ]]; then
+  printf '%s' "$glyph" | wl-copy
+  notify-send -a Mangochy "Emoji copied" "$glyph" 2>/dev/null || true
+fi

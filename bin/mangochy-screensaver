@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ ${1:-} == "--run" ]]; then
+  trap 'printf "\033[?25h\033[0m\033[2J\033[H"; exit 0' EXIT INT TERM
+  printf '\033[?25l\033[2J'
+  cols=$(tput cols 2>/dev/null || echo 80)
+  lines=$(tput lines 2>/dev/null || echo 24)
+  chars=" .:-=+*#%@MANGOCHY"
+  while true; do
+    awk -v cols="$cols" -v lines="$lines" -v chars="$chars" -v seed="$RANDOM" '
+      BEGIN {
+        srand(seed)
+        n = int(cols / 6) + 1
+        for (i = 0; i < n; i++) {
+          x = int(rand() * cols) + 1
+          y = int(rand() * lines) + 1
+          c = substr(chars, int(rand() * length(chars)) + 1, 1)
+          color = (rand() > 0.35) ? 36 : 34
+          if (rand() > 0.85) color = 97
+          printf "\033[%d;%dH\033[%dm%s\033[0m", y, x, color, c
+        }
+      }
+    '
+    # Fade/clear occasionally to stay crisp
+    if (( RANDOM % 18 == 0 )); then
+      awk -v cols="$cols" -v lines="$lines" -v seed="$RANDOM" '
+        BEGIN {
+          srand(seed)
+          for (i = 0; i < cols; i++) {
+            x = int(rand() * cols) + 1
+            y = int(rand() * lines) + 1
+            printf "\033[%d;%dH ", y, x
+          }
+        }
+      '
+    fi
+    if read -r -s -n 1 -t 0.08 _; then
+      exit 0
+    fi
+  done
+fi
+
+exec foot --app-id mangochy.screensaver -e "$0" --run
