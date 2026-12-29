@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+
+profile="$(powerprofilesctl get 2>/dev/null || true)"
+case "$profile" in
+  performance) profile_label="Performance" ;;
+  balanced)    profile_label="Balanced" ;;
+  power-saver) profile_label="Power Saver" ;;
+  *)           profile_label="Standard" ;;
+esac
+
+uptime_str=""
+if [[ -r /proc/uptime ]]; then
+  secs="$(awk '{printf "%d", $1}' /proc/uptime)"
+  days=$((secs / 86400))
+  hours=$(((secs % 86400) / 3600))
+  mins=$(((secs % 3600) / 60))
+  if (( days > 0 )); then
+    uptime_str="${days}d ${hours}h ${mins}m"
+  elif (( hours > 0 )); then
+    uptime_str="${hours}h ${mins}m"
+  else
+    uptime_str="${mins}m"
+  fi
+fi
+
+tooltip="Power: ${profile_label}"
+[[ -n $uptime_str ]] && tooltip+=" · Up ${uptime_str}"
+tooltip+=$'\n'"Click: Menu · Right: Suspend · Mid: Reboot"
+
+jq -cn --arg text "󰐥" --arg tooltip "$tooltip" '{text:$text, tooltip:$tooltip}'

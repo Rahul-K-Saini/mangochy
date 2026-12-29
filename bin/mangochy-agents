@@ -1,0 +1,95 @@
+#!/bin/bash
+set -euo pipefail
+
+# Lazy-loaded AI coding-agent launcher (fuzzel + floating foot)
+# Usage:
+#   mangochy-agents            -> open fuzzel picker
+#   mangochy-agents <agent-id> -> launch (or lazy-install + launch) directly
+
+export PATH="$HOME/.local/bin:$PATH"
+USER_SHELL="${SHELL:-/bin/bash}"
+
+agy_install_cmd() {
+  if command -v yay >/dev/null 2>&1; then
+    printf 'yay -S antigravity-cli'
+  elif command -v paru >/dev/null 2>&1; then
+    printf 'paru -S antigravity-cli'
+  else
+    printf 'echo "Install antigravity-cli from the AUR (yay/paru)" && false'
+  fi
+}
+
+AGENTS=(
+  "agy|󰚩|Antigravity CLI (agy)|agy|$(agy_install_cmd)"
+  "claude|󰧑|Claude Code|claude|npm install -g --prefix \"\$HOME/.local\" @anthropic-ai/claude-code"
+  "codex|󰘦|OpenAI Codex|codex|npm install -g --prefix \"\$HOME/.local\" @openai/codex"
+  "copilot||GitHub Copilot CLI|copilot|npm install -g --prefix \"\$HOME/.local\" @github/copilot"
+  "opencode|󰆍|OpenCode|opencode|npm install -g --prefix \"\$HOME/.local\" opencode-ai"
+  "gemini|󰊭|Gemini CLI|gemini|npm install -g --prefix \"\$HOME/.local\" @google/gemini-cli"
+)
+
+launch_agent() {
+  local target_id="$1"
+  local entry id icon name bin install_cmd
+  for entry in "${AGENTS[@]}"; do
+    IFS='|' read -r id icon name bin install_cmd <<< "$entry"
+    if [[ $id == "$target_id" ]]; then
+      if command -v "$bin" >/dev/null 2>&1; then
+        exec foot --app-id mangochy.float -T "$name" "$USER_SHELL" -ic "${bin}; exec \"${USER_SHELL}\""
+      else
+        local runner
+        runner="printf '\n  \033[1;36m%s\033[0m is not installed yet.\n' '${name}'; "
+        runner+="printf '  Running: \033[2m%s\033[0m\n\n' '${install_cmd}'; "
+        runner+="if ${install_cmd}; then "
+        runner+="export PATH=\"\$HOME/.local/bin:\$PATH\"; "
+        runner+="printf '\n  \033[1;32mInstalled!\033[0m Launching %s...\n\n' '${bin}'; "
+        runner+="${bin}; "
+        runner+="else "
+        runner+="printf '\n  \033[1;31mInstallation failed.\033[0m Press Enter or inspect the error above.\n'; "
+        runner+="fi; exec \"${USER_SHELL}\""
+        exec foot --app-id mangochy.float -T "Install $name" "$USER_SHELL" -ic "$runner"
+      fi
+    fi
+  done
+
+  notify-send -a Mangochy -u normal "AI Agents" "Unknown agent: $target_id" 2>/dev/null || true
+  exit 1
+}
+
+if [[ -n ${1:-} ]]; then
+  launch_agent "$1"
+fi
+
+if pgrep -x fuzzel >/dev/null 2>&1; then
+  pkill -x fuzzel
+  exit 0
+fi
+
+menu_lines=()
+agent_ids=()
+
+for entry in "${AGENTS[@]}"; do
+  IFS='|' read -r id icon name bin install_cmd <<< "$entry"
+  if command -v "$bin" >/dev/null 2>&1; then
+    status="● ready"
+  else
+    status="○ install"
+  fi
+  menu_lines+=("${icon}  ${name}   [${status}]")
+  agent_ids+=("$id")
+done
+
+selected_idx="$(
+  printf '%s\n' "${menu_lines[@]}" | fuzzel --dmenu \
+    --index \
+    --prompt="󰚩  " \
+    --placeholder="Launch AI coding agent..." \
+    --lines="${#menu_lines[@]}" \
+    --width=44 \
+    --horizontal-pad=22 \
+    --vertical-pad=16 \
+    --inner-pad=10 || true
+)"
+
+[[ -n $selected_idx ]] || exit 0
+launch_agent "${agent_ids[$selected_idx]}"

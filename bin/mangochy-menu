@@ -133,6 +133,7 @@ menu_setup() {
       local p
       p=$(pick "Power Profile ❯ " "performance" "balanced" "power-saver") || return 0
       command -v powerprofilesctl >/dev/null 2>&1 && powerprofilesctl set "$p"
+      pkill -RTMIN+5 -x waybar 2>/dev/null || true
       notify-send -a Mangochy "Power profile" "$p" 2>/dev/null || true
       ;;
     *"Reload MangoWM"*) mmsg dispatch reload_config >/dev/null 2>&1 || true ;;
@@ -193,6 +194,7 @@ menu_root() {
   local choice
   choice=$(pick "Mangochy ❯ " \
     "󰀻 Apps" \
+    "󰚩 AI Agents" \
     "󰏘 Themes" \
     "󰸉 Wallpaper" \
     "󰆞 Capture" \
@@ -204,6 +206,7 @@ menu_root() {
     " System") || return 0
   case "$choice" in
     *"Apps"*) fuzzel ;;
+    *"AI Agents"*) "$MANGOCHY_PATH/bin/mangochy-agents" ;;
     *"Themes"*) menu_theme ;;
     *"Wallpaper"*) menu_background ;;
     *"Capture"*) menu_capture ;;
@@ -218,6 +221,7 @@ menu_root() {
 
 case "${1:-root}" in
   root) menu_root ;;
+  agents|agent) "$MANGOCHY_PATH/bin/mangochy-agents" ;;
   theme|themes) menu_theme ;;
   background|bg|wallpaper) menu_background ;;
   capture) menu_capture ;;

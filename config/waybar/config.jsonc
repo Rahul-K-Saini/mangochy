@@ -1,64 +1,87 @@
 {
+  "reload_style_on_change": true,
   "layer": "top",
   "position": "top",
-  "height": 30,
-  "spacing": 4,
+  "spacing": 0,
+  "height": 28,
   "modules-left": [
     "custom/menu",
-    "mango/workspaces",
-    "mango/layout",
-    "mango/keymode",
-    "mango/window"
+    "ext/workspaces"
   ],
   "modules-center": [
     "clock",
+    "custom/weather",
     "custom/screenrecording",
     "custom/dnd"
   ],
   "modules-right": [
-    "tray",
+    "group/tray-expander",
+    "custom/agents",
     "bluetooth",
     "network",
     "pulseaudio",
-    "backlight",
+    "custom/mic",
     "cpu",
-    "memory",
-    "power-profiles-daemon",
-    "battery"
+    "battery",
+    "custom/power"
   ],
   "custom/menu": {
-    "format": "󰣇",
-    "tooltip": true,
-    "tooltip-format": "Mangochy Menu (Super+Space)",
-    "on-click": "mangochy-menu"
+    "format": "",
+    "tooltip": false,
+    "on-click": "mangochy-menu",
+    "on-click-right": "fuzzel"
   },
-  "mango/workspaces": {
-    "format": "{index}",
+  "ext/workspaces": {
     "on-click": "activate",
-    "on-click-right": "toggle",
-    "hide-empty": false
-  },
-  "mango/layout": {
-    "format": "{}"
-  },
-  "mango/keymode": {
-    "format": "{}"
-  },
-  "mango/window": {
-    "format": "{}",
-    "max-length": 48,
-    "separate-outputs": true
+    "ignore-hidden": false,
+    "sort-by-id": true,
+    "tooltip": false,
+    "format": "{icon}",
+    "format-icons": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
+      "4": "4",
+      "5": "5",
+      "6": "6",
+      "7": "7",
+      "8": "8",
+      "9": "9",
+      "active": "󱓻",
+      "default": ""
+    }
   },
   "clock": {
-    "format": "{:%a %d %b  %H:%M}",
-    "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>",
-    "format-alt": "{:%Y-%m-%d  %H:%M:%S}"
+    "format": "{:%A %H:%M}",
+    "format-alt": "{:%d %B W%V %Y}",
+    "tooltip": true,
+    "tooltip-format": "{:%A, %d %B %Y}\n\n<tt><small>{calendar}</small></tt>",
+    "calendar": {
+      "mode": "month",
+      "mode-mon-col": 3,
+      "on-scroll": 1,
+      "format": {
+        "months": "<span weight='bold'>{}</span>",
+        "weekdays": "<span weight='bold'>{}</span>",
+        "today": "<span weight='bold' underline='single'>{}</span>"
+      }
+    }
+  },
+  "custom/weather": {
+    "exec": "mangochy-weather --waybar",
+    "return-type": "json",
+    "interval": 1800,
+    "signal": 3,
+    "tooltip": true,
+    "on-click-right": "mangochy-weather --refresh"
   },
   "custom/screenrecording": {
     "exec": "mangochy-screenrecord status",
     "return-type": "json",
     "signal": 8,
     "interval": 5,
+    "hide-empty-text": true,
+    "tooltip": true,
     "on-click": "mangochy-screenrecord stop"
   },
   "custom/dnd": {
@@ -66,78 +89,156 @@
     "return-type": "json",
     "signal": 9,
     "interval": "once",
+    "hide-empty-text": true,
+    "tooltip": true,
     "on-click": "mangochy-toggle-dnd"
   },
+  "group/tray-expander": {
+    "orientation": "inherit",
+    "drawer": {
+      "transition-duration": 450,
+      "children-class": "tray-group-item"
+    },
+    "modules": [
+      "custom/expand-icon",
+      "tray"
+    ]
+  },
+  "custom/expand-icon": {
+    "format": "",
+    "tooltip": false
+  },
   "tray": {
-    "icon-size": 15,
-    "spacing": 8
+    "icon-size": 16,
+    "spacing": 12,
+    "show-passive-items": true
+  },
+  "custom/agents": {
+    "exec": "mangochy-agent-usage --waybar",
+    "return-type": "json",
+    "interval": 900,
+    "signal": 4,
+    "tooltip": true,
+    "on-click": "mangochy-agent-usage --panel",
+    "on-click-right": "mangochy-agent-usage --refresh"
   },
   "bluetooth": {
     "format": "󰂯",
+    "format-off": "󰂲",
     "format-disabled": "󰂲",
-    "format-connected": "󰂱 {num_connections}",
+    "format-connected": "󰂱",
+    "format-no-controller": "",
+    "tooltip": true,
     "tooltip-format": "{controller_alias}\t{controller_address}",
     "tooltip-format-connected": "{controller_alias}\n{device_enumerate}",
     "tooltip-format-enumerate-connected": "{device_alias}\t{device_battery_percentage}%",
-    "on-click": "mangochy-launch-tui bluetui"
+    "on-click": "mangochy-launch-tui bluetui",
+    "on-click-right": "sh -c 'if bluetoothctl show | grep -q \"Powered: yes\"; then bluetoothctl power off; else bluetoothctl power on; fi'"
   },
   "network": {
-    "format-wifi": "󰤨 {signalStrength}%",
-    "format-ethernet": "󰈀 {ipaddr}",
-    "format-disconnected": "󰤭",
-    "tooltip-format": "{ifname}: {ipaddr}/{cidr}",
-    "tooltip-format-wifi": "{essid} ({signalStrength}%) — {ipaddr}",
-    "on-click": "mangochy-launch-tui impala"
+    "format-icons": [
+      "󰤯",
+      "󰤟",
+      "󰤢",
+      "󰤥",
+      "󰤨"
+    ],
+    "format": "{icon}",
+    "format-wifi": "{icon}",
+    "format-ethernet": "󰀂",
+    "format-disconnected": "󰤮",
+    "interval": 5,
+    "tooltip": true,
+    "tooltip-format-wifi": "{essid} ({signalStrength}% · {frequency} GHz)\n{ipaddr}/{cidr}",
+    "tooltip-format-ethernet": "Ethernet · {ifname}\n{ipaddr}/{cidr}",
+    "tooltip-format-disconnected": "Disconnected",
+    "on-click": "mangochy-wifi",
+    "on-click-right": "mangochy-launch-tui nmtui"
   },
   "pulseaudio": {
-    "format": "{icon} {volume}%",
-    "format-muted": "󰝟",
+    "format": "{icon}",
+    "format-muted": "",
     "format-icons": {
-      "default": ["󰕿", "󰖀", "󰕾"],
-      "headphone": "󰋋",
-      "headset": "󰋎"
+      "headphone": "",
+      "headset": "",
+      "default": [
+        "",
+        "",
+        ""
+      ]
     },
     "scroll-step": 5,
+    "tooltip": true,
+    "tooltip-format": "Volume: {volume}% · {desc}",
     "on-click": "mangochy-launch-tui wiremix",
-    "on-click-right": "mangochy-audio-switch",
-    "on-click-middle": "mangochy-osd volume-mute"
+    "on-click-middle": "mangochy-osd volume-mute",
+    "on-click-right": "mangochy-audio-switch"
   },
-  "backlight": {
-    "format": "{icon} {percent}%",
-    "format-icons": ["󰃞", "󰃟", "󰃠"],
-    "on-scroll-up": "mangochy-osd brightness-up",
-    "on-scroll-down": "mangochy-osd brightness-down"
+  "custom/mic": {
+    "exec": "mangochy-mic-status",
+    "interval": 2,
+    "signal": 1,
+    "tooltip": false,
+    "on-click": "mangochy-osd mic-mute",
+    "on-click-right": "pavucontrol"
   },
   "cpu": {
-    "format": " {usage}%",
-    "interval": 2,
-    "on-click": "mangochy-launch-tui btop"
-  },
-  "memory": {
-    "format": " {percentage}%",
     "interval": 5,
-    "tooltip-format": "{used:0.1f}G / {total:0.1f}G",
+    "format": "󰍛",
+    "tooltip": true,
     "on-click": "mangochy-launch-tui btop"
-  },
-  "power-profiles-daemon": {
-    "format": "{icon}",
-    "tooltip-format": "Power profile: {profile}",
-    "format-icons": {
-      "default": "󰾅",
-      "performance": "󰓅",
-      "balanced": "󰾅",
-      "power-saver": "󰌪"
-    }
   },
   "battery": {
-    "states": {
-      "warning": 30,
-      "critical": 15
+    "format": "{icon}",
+    "format-discharging": "{icon}",
+    "format-charging": "{icon}",
+    "format-plugged": "",
+    "format-full": "󰂅",
+    "format-icons": {
+      "charging": [
+        "󰢜",
+        "󰂆",
+        "󰂇",
+        "󰂈",
+        "󰢝",
+        "󰂉",
+        "󰢞",
+        "󰂊",
+        "󰂋",
+        "󰂅"
+      ],
+      "default": [
+        "󰁺",
+        "󰁻",
+        "󰁼",
+        "󰁽",
+        "󰁾",
+        "󰁿",
+        "󰂀",
+        "󰂁",
+        "󰂂",
+        "󰁹"
+      ]
     },
-    "format": "{icon} {capacity}%",
-    "format-charging": "󰂄 {capacity}%",
-    "format-plugged": "󰚥 {capacity}%",
-    "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"],
-    "tooltip-format": "{timeTo}"
+    "interval": 5,
+    "states": {
+      "warning": 20,
+      "critical": 10
+    },
+    "tooltip": true,
+    "tooltip-format-discharging": "Battery: {capacity}% ({power:>1.0f}W↓)\nRemaining: {timeTo}",
+    "tooltip-format-charging": "Charging: {capacity}% ({power:>1.0f}W↑)\nFull in: {timeTo}",
+    "tooltip-format-plugged": "Plugged in · {capacity}%",
+    "tooltip-format-full": "Full · {capacity}%"
+  },
+  "custom/power": {
+    "exec": "mangochy-power-info",
+    "return-type": "json",
+    "interval": 30,
+    "signal": 5,
+    "tooltip": true,
+    "on-click": "mangochy-menu system",
+    "on-click-right": "systemctl suspend",
+    "on-click-middle": "systemctl reboot"
   }
 }

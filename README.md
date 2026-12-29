@@ -13,7 +13,7 @@
 | Base OS | Arch Linux + custom ISO | **CachyOS** (uses native repos & `pacman`) |
 | Compositor | Hyprland (C++ heavy) | **MangoWM** (dwl-based, scenefx, ultra-lightweight) |
 | Workspaces | Workspaces | **Tags (1–9)** + **Special Tag 0** + **Workspace Overview** |
-| Status Bar | Quickshell | **Waybar 0.16+** with native `mango/*` modules |
+| Status Bar | Quickshell | **Waybar 0.16+** (Omarchy-style layout, collapsible tray, hover tooltips, `ext/workspaces`) |
 | Launcher / Menus | Walker / Elephant / Quickshell | **Fuzzel** (instant Wayland layer-shell menus) |
 | Notifications | Quickshell | **Mako** (with Do Not Disturb + Waybar indicator) |
 | OSD | Quickshell / SwayOSD | **SwayOSD** (with `wpctl` / `brightnessctl` fallback) |

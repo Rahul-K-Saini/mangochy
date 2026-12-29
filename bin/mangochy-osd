@@ -31,6 +31,7 @@ case "$action" in
   mic-mute)
     if [[ $use_osd == true ]]; then swayosd-client --input-volume mute-toggle
     else wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; fi
+    pkill -RTMIN+1 -x waybar 2>/dev/null || true
     ;;
   brightness-up)
     if [[ $use_osd == true ]]; then swayosd-client --brightness +5

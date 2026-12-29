@@ -2,98 +2,88 @@
 
 * {
   font-family: "JetBrainsMono Nerd Font", monospace;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   border: none;
   border-radius: 0;
   min-height: 0;
   box-shadow: none;
+  text-shadow: none;
 }
 
 window#waybar {
   background-color: @background;
   color: @foreground;
-  border-bottom: 1px solid @lighter_background;
+}
+
+window#waybar > box {
+  padding: 0 10px;
+  background-color: @background;
 }
 
 #custom-menu {
-  color: @accent;
   font-size: 15px;
-  padding: 0 12px;
-}
-
-#custom-menu:hover {
-  background-color: @lighter_background;
+  color: @accent;
+  background-color: @background;
+  margin-right: 8px;
+  padding: 0 2px;
 }
 
 #workspaces {
-  margin: 0 4px;
+  background-color: @background;
 }
 
 #workspaces button {
-  padding: 0 8px;
+  all: initial;
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 13px;
+  font-weight: 600;
   color: @foreground;
-  background-color: transparent;
+  background-color: @background;
+  padding: 0 6px;
+  margin: 0 1.5px;
+  min-width: 9px;
 }
 
-#workspaces button.empty {
-  color: @muted;
+#workspaces button.hidden {
+  opacity: 0.45;
 }
 
 #workspaces button.active {
-  color: @background;
-  background-color: @accent;
+  color: @foreground;
+  opacity: 1.0;
 }
 
 #workspaces button.urgent {
-  color: @background;
-  background-color: @red;
-}
-
-#workspaces button.overview {
-  color: @background;
-  background-color: @yellow;
-  padding: 0 10px;
+  color: @red;
+  opacity: 1.0;
 }
 
 #workspaces button:hover {
-  background-color: @lighter_background;
-  color: @bright_foreground;
-}
-
-#workspaces button.active:hover {
-  background-color: @accent;
-  color: @background;
-}
-
-#layout {
-  color: @cyan;
-  padding: 0 8px;
-}
-
-#keymode {
-  color: @yellow;
-  padding: 0 6px;
-}
-
-#window {
-  color: @foreground;
-  padding: 0 10px;
-  font-weight: 500;
-}
-
-window#waybar.empty #window {
-  padding: 0;
+  color: @accent;
 }
 
 #clock {
-  color: @bright_foreground;
-  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-left: 8px;
+  color: @foreground;
+  background-color: @background;
+}
+
+#custom-weather {
+  font-size: 14px;
+  margin-left: 8px;
+  margin-right: 8px;
+  color: @foreground;
+  background-color: @background;
 }
 
 #custom-screenrecording,
 #custom-dnd {
-  padding: 0 8px;
+  font-size: 13px;
+  padding: 0 6px;
+  background-color: @background;
 }
 
 #custom-screenrecording.recording {
@@ -104,35 +94,44 @@ window#waybar.empty #window {
   color: @yellow;
 }
 
-#tray,
-#bluetooth,
-#network,
-#pulseaudio,
-#backlight,
-#cpu,
-#memory,
-#power-profiles-daemon,
-#battery {
-  padding: 0 9px;
+#custom-expand-icon {
+  font-size: 12px;
+  opacity: 0.75;
+  margin: 0 8px;
+  padding: 0 2px;
   color: @foreground;
+  background-color: @background;
+}
+
+#custom-expand-icon:hover {
+  opacity: 1.0;
+  color: @accent;
 }
 
 #tray {
-  padding: 0 6px;
+  margin: 0 8px;
+  background-color: @background;
+}
+
+#custom-agents,
+#bluetooth,
+#network,
+#pulseaudio,
+#custom-mic,
+#cpu,
+#battery {
+  font-size: 14px;
+  min-width: 12px;
+  margin: 0 8px;
+  padding: 0;
+  color: @foreground;
+  background-color: @background;
 }
 
 #network.disconnected,
 #bluetooth.disabled,
 #pulseaudio.muted {
   color: @muted;
-}
-
-#power-profiles-daemon.performance {
-  color: @orange;
-}
-
-#power-profiles-daemon.power-saver {
-  color: @green;
 }
 
 #battery.warning:not(.charging) {
@@ -143,17 +142,25 @@ window#waybar.empty #window {
   color: @red;
 }
 
-#battery.charging {
-  color: @green;
+#custom-power {
+  font-size: 14px;
+  min-width: 12px;
+  margin: 0 0 0 8px;
+  padding: 0 2px 0 0;
+  color: @accent;
+  background-color: @background;
 }
 
 tooltip {
   background-color: @darker_background;
   color: @foreground;
   border: 1px solid @accent;
-  border-radius: 0;
+  border-radius: 8px;
 }
 
 tooltip label {
-  padding: 4px 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: @foreground;
+  padding: 6px 8px;
 }

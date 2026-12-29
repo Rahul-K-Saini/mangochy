@@ -1,0 +1,216 @@
+#!/bin/bash
+set -euo pipefail
+
+MANGOCHY_PATH="${MANGOCHY_PATH:-$HOME/.local/share/mangochy}"
+SELF="$(command -v mangochy-wifi || printf '%s/bin/mangochy-wifi' "$MANGOCHY_PATH")"
+MODE="${1:-}"
+
+if [[ $MODE != "--rescan" ]]; then
+  if pgrep -x fuzzel >/dev/null 2>&1; then
+    pkill -x fuzzel
+    exit 0
+  fi
+fi
+
+open_tui() {
+  local launcher="${MANGOCHY_PATH}/bin/mangochy-launch-tui"
+  command -v mangochy-launch-tui >/dev/null 2>&1 && launcher="mangochy-launch-tui"
+  if command -v nmtui >/dev/null 2>&1; then
+    setsid -f "$launcher" nmtui >/dev/null 2>&1
+  elif command -v impala >/dev/null 2>&1; then
+    setsid -f "$launcher" impala >/dev/null 2>&1
+  else
+    notify-send -a Mangochy -t 2500 "Wi-Fi" "Neither nmtui nor impala is installed"
+  fi
+}
+
+fuzzel_wifi() {
+  local prompt="$1" placeholder="$2" lines="$3"
+  shift 3
+  fuzzel --dmenu \
+    --prompt="$prompt" \
+    --placeholder="$placeholder" \
+    --lines="$lines" \
+    --width=48 \
+    --line-height=32 \
+    --horizontal-pad=22 \
+    --vertical-pad=16 \
+    --inner-pad=10 \
+    "$@"
+}
+
+signal_icon() {
+  local sig="$1"
+  if (( sig >= 75 )); then
+    printf '󰤨'
+  elif (( sig >= 50 )); then
+    printf '󰤥'
+  elif (( sig >= 25 )); then
+    printf '󰤢'
+  else
+    printf '󰤟'
+  fi
+}
+
+parse_wifi_list() {
+  python3 -c '
+import re, sys
+
+best = {}
+for raw in sys.stdin:
+    line = raw.rstrip("\r\n")
+    if not line:
+        continue
+    parts = re.split(r"(?<!\\):", line, maxsplit=3)
+    if len(parts) != 4:
+        continue
+    in_use, sig_s, sec, ssid = (re.sub(r"\\([:\\])", r"\1", p) for p in parts)
+    ssid = ssid.strip()
+    if not ssid or ssid == "--":
+        continue
+    try:
+        sig = int(sig_s.strip())
+    except ValueError:
+        sig = 0
+    active = in_use.strip() == "*"
+    sec = sec.strip()
+    if sec == "--":
+        sec = ""
+    prev = best.get(ssid)
+    if prev is None:
+        best[ssid] = (active, sig, sec)
+    else:
+        p_active, p_sig, p_sec = prev
+        if (active and not p_active) or (active == p_active and sig > p_sig):
+            best[ssid] = (active, sig, sec or p_sec)
+        elif p_active and not active and not p_sec and sec:
+            best[ssid] = (p_active, p_sig, sec)
+
+rows = sorted(best.items(), key=lambda kv: (not kv[1][0], -kv[1][1], kv[0].lower()))
+for ssid, (active, sig, sec) in rows:
+    clean_ssid = ssid.replace("\t", " ")
+    clean_sec = sec.replace("\t", " ")
+    print(f"{clean_ssid}\t{1 if active else 0}\t{sig}\t{clean_sec}")
+'
+}
+
+STATE="$(nmcli -t -f WIFI g 2>/dev/null | head -n1 | tr -d '[:space:]' || true)"
+
+if [[ $STATE != "enabled" ]]; then
+  labels=(
+    "󰤨  Enable Wi-Fi"
+    "󰒓  Open Network TUI"
+  )
+  idx="$(printf '%s\n' "${labels[@]}" | fuzzel_wifi '󰤭  ' 'Wi-Fi is off…' 2 --index || true)"
+  [[ -z $idx ]] && exit 0
+  if [[ $idx == "0" ]]; then
+    nmcli radio wifi on >/dev/null 2>&1 || true
+    notify-send -a Mangochy -t 1800 "Wi-Fi" "Enabled — scanning..."
+    sleep 1.5
+    exec "$SELF" --rescan
+  else
+    open_tui
+  fi
+  exit 0
+fi
+
+if [[ $MODE == "--rescan" ]]; then
+  notify-send -a Mangochy -u low -t 1800 "Wi-Fi" "Scanning networks..."
+  nmcli device wifi rescan >/dev/null 2>&1 || true
+  sleep 1.5
+fi
+
+RAW_LIST="$(nmcli -t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list --rescan no 2>/dev/null || true)"
+PARSED="$(printf '%s\n' "$RAW_LIST" | parse_wifi_list)"
+
+if [[ -z $PARSED && $MODE != "--rescan" ]]; then
+  notify-send -a Mangochy -u low -t 1800 "Wi-Fi" "Scanning networks..."
+  nmcli device wifi rescan >/dev/null 2>&1 || true
+  sleep 1.5
+  RAW_LIST="$(nmcli -t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list --rescan no 2>/dev/null || true)"
+  PARSED="$(printf '%s\n' "$RAW_LIST" | parse_wifi_list)"
+fi
+
+declare -a labels=(
+  "󰑐  Rescan Wi-Fi"
+  "󰒓  Open Network TUI"
+  "󰤭  Disable Wi-Fi"
+)
+declare -a actions=(
+  "rescan"
+  "tui"
+  "disable"
+)
+
+while IFS=$'\t' read -r ssid active sig sec; do
+  [[ -z $ssid ]] && continue
+  icon="$(signal_icon "$sig")"
+  lock=""
+  [[ -n $sec ]] && lock=" 󰌾"
+  if [[ $active == "1" ]]; then
+    labels+=("${icon}${lock}  ${ssid}  (${sig}%) · Connected")
+    actions+=("disconnect|${ssid}")
+  else
+    labels+=("${icon}${lock}  ${ssid}  (${sig}%)")
+    if [[ -n $sec ]]; then
+      actions+=("connect_sec|${ssid}")
+    else
+      actions+=("connect_open|${ssid}")
+    fi
+  fi
+done <<< "$PARSED"
+
+lines="${#labels[@]}"
+(( lines > 12 )) && lines=12
+
+idx="$(printf '%s\n' "${labels[@]}" | fuzzel_wifi '󰤨  ' 'Select Wi-Fi network…' "$lines" --index || true)"
+[[ -z $idx ]] && exit 0
+
+act="${actions[$idx]}"
+case "$act" in
+  rescan)
+    exec "$SELF" --rescan
+    ;;
+  tui)
+    open_tui
+    ;;
+  disable)
+    nmcli radio wifi off >/dev/null 2>&1 || true
+    notify-send -a Mangochy -t 1800 "Wi-Fi" "Disabled"
+    ;;
+  disconnect\|*)
+    ssid="${act#disconnect|}"
+    err=""
+    if err="$(nmcli connection down "$ssid" 2>&1)"; then
+      notify-send -a Mangochy -t 1800 "Wi-Fi" "Disconnected from ${ssid}"
+    else
+      notify-send -a Mangochy -u critical -t 3000 "Wi-Fi" "Failed to disconnect ${ssid}: ${err##*$'\n'}"
+    fi
+    ;;
+  connect_open\|*|connect_sec\|*)
+    kind="${act%%|*}"
+    ssid="${act#*|}"
+    err=""
+    if nmcli -t -f NAME connection show 2>/dev/null | sed 's/\\:/:/g' | grep -Fxq "$ssid"; then
+      if err="$(nmcli connection up "$ssid" 2>&1)"; then
+        notify-send -a Mangochy -t 2000 "Wi-Fi" "Connected to ${ssid}"
+      else
+        notify-send -a Mangochy -u critical -t 3000 "Wi-Fi" "Failed to connect to ${ssid}: ${err##*$'\n'}"
+      fi
+    elif [[ $kind == "connect_open" ]]; then
+      if err="$(nmcli device wifi connect "$ssid" 2>&1)"; then
+        notify-send -a Mangochy -t 2000 "Wi-Fi" "Connected to ${ssid}"
+      else
+        notify-send -a Mangochy -u critical -t 3000 "Wi-Fi" "Failed to connect to ${ssid}: ${err##*$'\n'}"
+      fi
+    else
+      pass="$(fuzzel --dmenu --password --lines 0 --width 36 --prompt "Password (${ssid}) ❯ " || true)"
+      [[ -z $pass ]] && exit 0
+      if err="$(nmcli device wifi connect "$ssid" password "$pass" 2>&1)"; then
+        notify-send -a Mangochy -t 2000 "Wi-Fi" "Connected to ${ssid}"
+      else
+        notify-send -a Mangochy -u critical -t 3000 "Wi-Fi" "Failed to connect to ${ssid}: ${err##*$'\n'}"
+      fi
+    fi
+    ;;
+esac
